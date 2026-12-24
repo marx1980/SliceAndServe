@@ -1,6 +1,6 @@
 import { applyCommand, legalMoves } from '../../rules/engine';
 import type { Rng } from '../../rules/rng';
-import { findSolution } from '../../analysis/solver';
+import { solve } from '../../analysis/solver';
 import { boardMetrics } from '../../analysis/metrics';
 import type { GameState, PlacePlateCommand } from '../../model/types';
 
@@ -8,6 +8,8 @@ export interface AgentContext {
   rng: Rng;
   /** Moves played so far in this game. */
   turn: number;
+  /** Every legal move already evaluated, when the caller has them. */
+  candidates?: readonly Candidate[];
 }
 
 export interface GameAgent {
@@ -45,7 +47,7 @@ export interface Candidate {
   cmd: PlacePlateCommand;
   next: GameState;
   cakes: number;
-  chain: number;
+  combo: number;
   empty: number;
   fragmentation: number;
   orderProgress: number;
@@ -60,7 +62,7 @@ export function candidates(state: GameState): Candidate[] {
       cmd,
       next: r.nextState,
       cakes: r.analysis.cakesCompleted,
-      chain: r.analysis.chainDepth,
+      combo: r.analysis.combo,
       empty: r.analysis.emptyCellsAfter,
       fragmentation: m.fragmentation,
       orderProgress: m.orderProgress,
@@ -75,7 +77,7 @@ function pickBest(
   ctx: AgentContext,
   key: (c: Candidate) => number[],
 ): PlacePlateCommand {
-  const all = ctx.rng.shuffle(candidates(state));
+  const all = ctx.rng.shuffle(ctx.candidates ?? candidates(state));
   let best = all[0] as Candidate;
   let bestKey = key(best);
   for (const c of all) {
@@ -131,10 +133,10 @@ export const OrderAgent: GameAgent = {
     pickBest(s, ctx, (c) => [terminal(c), Math.round(c.orderProgress * 1000), c.cakes, c.empty]),
 };
 
-/** Looks for chain reactions. */
+/** Keeps the serving streak going and looks for chain reactions. */
 export const ComboAgent: GameAgent = {
   id: 'combo',
-  chooseMove: (s, ctx) => pickBest(s, ctx, (c) => [terminal(c), c.chain, c.cakes, c.empty]),
+  chooseMove: (s, ctx) => pickBest(s, ctx, (c) => [terminal(c), c.combo, c.cakes, c.empty]),
 };
 
 /** Avoids a crowded board: space first, then low fragmentation. */
@@ -157,7 +159,7 @@ export const CollectorAgent: GameAgent = {
 export const ImpatientAgent: GameAgent = {
   id: 'impatient',
   chooseMove(state, ctx) {
-    const done = candidates(state).filter((c) => c.cakes > 0);
+    const done = (ctx.candidates ?? candidates(state)).filter((c) => c.cakes > 0);
     if (done.length > 0) return (done[ctx.rng.int(0, done.length - 1)] as Candidate).cmd;
     return RandomAgent.chooseMove(state, ctx);
   },
@@ -167,11 +169,19 @@ export const ImpatientAgent: GameAgent = {
 export const HumanErrorAgent: GameAgent = {
   id: 'human-error',
   chooseMove(state, ctx) {
-    const ranked = ctx.rng.shuffle(candidates(state)).sort((a, b) => b.score - a.score);
+    const ranked = ctx.rng
+      .shuffle(ctx.candidates ?? candidates(state))
+      .sort((a, b) => b.score - a.score);
     const roll = ctx.rng.next();
     const idx = roll < 0.85 ? 0 : roll < 0.95 ? 1 : 2;
     return (ranked[Math.min(idx, ranked.length - 1)] as Candidate).cmd;
   },
+};
+
+/** Always takes the best-rated single move and never plans further. */
+export const OneMoveAgent: GameAgent = {
+  id: 'one-move',
+  chooseMove: (s, ctx) => pickBest(s, ctx, (c) => [c.score]),
 };
 
 /** Searches `depth` turns ahead with a beam, using the shared heuristic at the leaves. */
@@ -190,7 +200,7 @@ export function makeLookaheadAgent(depth = 3, beam = 5): GameAgent {
     chooseMove(state, ctx) {
       let best: Candidate | null = null;
       let bestValue = -Infinity;
-      for (const c of ctx.rng.shuffle(candidates(state))) {
+      for (const c of ctx.rng.shuffle(ctx.candidates ?? candidates(state))) {
         const v = value(c.next, depth - 1);
         if (v > bestValue) {
           bestValue = v;
@@ -202,6 +212,8 @@ export function makeLookaheadAgent(depth = 3, beam = 5): GameAgent {
   };
 }
 export const LookaheadAgent = makeLookaheadAgent(3, 5);
+/** Looks at one move and the best answer to it. */
+export const TwoMoveAgent: GameAgent = { ...makeLookaheadAgent(2, 5), id: 'two-move' };
 
 const lines = new Map<string, PlacePlateCommand[]>();
 
@@ -211,14 +223,14 @@ export const SolverAgent: GameAgent = {
   chooseMove(state, ctx) {
     const key = `${state.levelId}/${state.ruleset.trayMode}/${state.moveNumber}`;
     if (ctx.turn === 0) {
-      const found = findSolution(state, 400_000);
+      const found = solve(state, 400_000);
       lines.set(key, found.moves);
     }
     // Re-solve whenever the cached line is missing (for example after a deviation).
     const line = lines.get(`${state.levelId}/${state.ruleset.trayMode}/0`);
     const cmd = line?.[state.moveNumber];
     if (cmd) return cmd;
-    const again = findSolution(state, 400_000);
+    const again = solve(state, 400_000);
     return (again.moves[0] ?? RandomAgent.chooseMove(state, ctx)) as PlacePlateCommand;
   },
 };
@@ -235,6 +247,8 @@ export const AGENTS: Record<string, GameAgent> = Object.fromEntries(
     CollectorAgent,
     ImpatientAgent,
     HumanErrorAgent,
+    OneMoveAgent,
+    TwoMoveAgent,
     LookaheadAgent,
     SolverAgent,
   ].map((a) => [a.id, a]),

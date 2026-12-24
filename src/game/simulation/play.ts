@@ -1,7 +1,8 @@
 import { createInitialState } from '../generation/expand';
-import { applyCommand } from '../rules/engine';
+import { applyCommand, emptyCells } from '../rules/engine';
 import { createRng } from '../rules/rng';
 import { boardMetrics } from '../analysis/metrics';
+import { goalMet } from '../progression/mastery';
 import type { LevelDefinition, PlacePlateCommand, TrayMode } from '../model/types';
 import { candidates, type GameAgent } from './agents/agents';
 
@@ -18,6 +19,8 @@ export interface GameRecord {
   occupancyByTurn: number[];
   /** Move number at which the game was lost, or null. */
   failureTurn: number | null;
+  /** True when the game was lost because no cell was free. */
+  boardFull: boolean;
   /** Per turn: distinct outcomes among legal moves (by cakes, space, fragmentation, order progress). */
   choiceCounts: number[];
   /** Turns where exactly one resulting position has the top heuristic score. */
@@ -25,10 +28,14 @@ export interface GameRecord {
   fragmentationSum: number;
   maxChain: number;
   combos: number;
+  /** Most moves in a row that each completed a cake. */
+  maxStreak: number;
   resolveMs: number;
   finalScore: number;
   /** Fewest empty playable cells after any move. */
   minEmpty: number;
+  /** True when a won game also meets the level's third-hat goal. */
+  goalMet: boolean;
   commands: PlacePlateCommand[];
 }
 
@@ -53,14 +60,17 @@ export function playGame(
     peakOccupancy: 0,
     occupancyByTurn: [],
     failureTurn: null,
+    boardFull: false,
     choiceCounts: [],
     dominantTurns: 0,
     fragmentationSum: 0,
     maxChain: 0,
     combos: 0,
+    maxStreak: 0,
     resolveMs: 0,
     finalScore: 0,
     minEmpty: playable,
+    goalMet: false,
     commands: [],
   };
   let dry = 0;
@@ -86,7 +96,7 @@ export function playGame(
     }
     if (topCount === 1) rec.dominantTurns++;
 
-    const cmd = agent.chooseMove(state, { rng, turn });
+    const cmd = agent.chooseMove(state, { rng, turn, candidates: cands });
     const t0 = performance.now();
     const r = applyCommand(state, cmd);
     rec.resolveMs += performance.now() - t0;
@@ -105,11 +115,16 @@ export function playGame(
     } else dry = 0;
     rec.maxChain = Math.max(rec.maxChain, r.analysis.chainDepth);
     if (r.analysis.chainDepth >= 2) rec.combos++;
+    rec.maxStreak = Math.max(rec.maxStreak, state.streak);
   }
   rec.moves = turn;
   rec.finalScore = state.score;
   rec.won = state.status === 'won';
-  if (state.status === 'lost') rec.failureTurn = turn;
+  if (state.status === 'lost') {
+    rec.failureTurn = turn;
+    rec.boardFull = emptyCells(state).length === 0;
+  }
+  if (level.mastery) rec.goalMet = goalMet(level.mastery, { ...rec, score: rec.finalScore });
   return rec;
 }
 
@@ -133,6 +148,8 @@ export interface Summary {
   avgPeakOccupancy: number;
   occupancyByTurn: number[];
   avgFailureTurn: number | null;
+  /** Share of lost games that ended on a full board, or null without a loss. */
+  fullBoardLossRate: number | null;
   avgMeaningfulChoices: number;
   /** Share of turns offering at least two meaningfully different outcomes. */
   twoChoiceTurnRate: number;
@@ -142,6 +159,10 @@ export interface Summary {
   comboRate: number;
   /** Share of won games that contained a chain of depth 2 or more. */
   winsWithChainRate: number;
+  /** Share of won games with cakes on two moves in a row or more. */
+  winsWithStreakRate: number;
+  /** Share of won games that also meet the third-hat goal. */
+  goalRate: number;
   maxChain: number;
   /** Win rate among games that reached 80% occupancy, and how many did. */
   comebackRate: number | null;
@@ -154,7 +175,8 @@ const mean = (xs: number[]): number =>
   xs.length === 0 ? 0 : xs.reduce((a, b) => a + b, 0) / xs.length;
 const round = (n: number, d = 4): number => Number(n.toFixed(d));
 
-function wilson(wins: number, n: number): [number, number] {
+/** 95% interval for a win rate. */
+export function wilson(wins: number, n: number): [number, number] {
   if (n === 0) return [0, 0];
   const z = 1.96;
   const p = wins / n;
@@ -191,6 +213,9 @@ export function summarize(
     occ.push(round(mean(at), 3));
   }
   const wonRecords = records.filter((r) => r.won);
+  const lost = n - wins;
+  const shareOfWins = (f: (r: GameRecord) => boolean): number =>
+    round(wonRecords.filter(f).length / Math.max(1, wins));
   return {
     level,
     agent,
@@ -209,6 +234,7 @@ export function summarize(
     avgPeakOccupancy: round(mean(records.map((r) => r.peakOccupancy)), 3),
     occupancyByTurn: occ,
     avgFailureTurn: fails.length ? round(mean(fails), 2) : null,
+    fullBoardLossRate: lost ? round(records.filter((r) => r.boardFull).length / lost) : null,
     avgMeaningfulChoices: round(mean(choices), 2),
     twoChoiceTurnRate: round(choices.filter((c) => c >= 2).length / Math.max(1, choices.length)),
     dominantMoveRate: round(records.reduce((s, r) => s + r.dominantTurns, 0) / Math.max(1, turns)),
@@ -217,9 +243,9 @@ export function summarize(
       3,
     ),
     comboRate: round(records.filter((r) => r.combos > 0).length / Math.max(1, n)),
-    winsWithChainRate: round(
-      wonRecords.filter((r) => r.maxChain >= 2).length / Math.max(1, wonRecords.length),
-    ),
+    winsWithChainRate: shareOfWins((r) => r.maxChain >= 2),
+    winsWithStreakRate: shareOfWins((r) => r.maxStreak >= 2),
+    goalRate: shareOfWins((r) => r.goalMet),
     maxChain: Math.max(0, ...records.map((r) => r.maxChain)),
     comebackRate: crowded.length
       ? round(crowded.filter((r) => r.won).length / crowded.length)

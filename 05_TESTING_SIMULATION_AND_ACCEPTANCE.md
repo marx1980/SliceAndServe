@@ -37,7 +37,9 @@ Collect:
 - Meaningful choice count
 - Dominant-move frequency
 - Flavour fragmentation
-- Combo frequency and maximum chain
+- Combo frequency, maximum chain and longest serving streak
+- Share of losses on a full board
+- Share of wins that earn the third hat
 - Comeback rate after 80 percent occupancy
 - Tool use and dependency
 - Rewind opportunities
@@ -51,12 +53,16 @@ Collect:
 ## Balancing guidance
 - Levels 1 to 3: RandomAgent above 80 percent
 - Levels 1 to 10: ordinary-agent range roughly 85 to 95 percent
-- Levels 11 to 30: roughly 70 to 85 percent
+- Levels 11 to 30: roughly 70 to 85 percent, falling from the first half to the second
+- The last level is harder than level 11 beyond the 95 percent interval
+- From level 4, most losses come from a full board, not from the plate supply
+- On levels 11 to 30, looking two moves ahead wins at least 15 points more often than taking the best single move
+- At most 60 percent of ordinary wins earn the third hat
 - Standard later levels: roughly 55 to 75 percent
 - Clearly marked hard levels: roughly 35 to 55 percent
 - SolverAgent: 100 percent of campaign levels
 - No normal campaign level requires a tool
-- Most wins should include a two-cake chain
+- Most wins should include a serving streak of two or more
 - Avoid more than four moves without positive feedback
 - Most turns should offer at least two meaningful choices (moves leading to different canonical states after resolution)
 
@@ -81,7 +87,7 @@ Where practical verify:
 - Tap placement
 - Drag placement
 - Preview move
-- Complete cake and chain
+- Complete cakes in a streak
 - Undo and timeline rewind
 - Branch from history
 - Lose and retry from critical move
@@ -105,7 +111,7 @@ Where practical verify:
 - Relaxed and Classic profiles
 - Tray model setting (slot and batch), with every level verified in both
 - Eight flavours distinguishable without colour alone
-- Working orders and chains
+- Working orders and combos
 - Persistent bakery and recipes
 - 320-pixel usability
 - Keyboard and reduced-motion support
