@@ -10,6 +10,14 @@ import type { EngineResult, GameState } from '../model/types';
 
 export const LOGICAL_WIDTH = 360;
 const PAD = 12;
+/** Room for the tray, from roomy to tight. The tight one keeps board cells large on short screens. */
+const TRAY_SIZES = [
+  { radius: 40, gap: 28, foot: 18 },
+  { radius: 34, gap: 18, foot: 14 },
+  { radius: 30, gap: 12, foot: 10 },
+] as const;
+/** Sharper than this is not visible, and costs memory. */
+const MAX_RESOLUTION = 4;
 
 export interface HintMarks {
   /** Cells to ring. */
@@ -27,6 +35,10 @@ export interface SceneHooks {
   onChange(preview: EngineResult | null, selectedSlot: number | null): void;
   /** Called after a committed move with a short accessible description. */
   onMove(result: EngineResult): void;
+  /** False while a dialog, a text field or a focused button should get the key instead. */
+  acceptsKey(ev: KeyboardEvent): boolean;
+  /** Called when a game key is used, so the board takes the focus from the last clicked button. */
+  onGameKey(): void;
 }
 
 interface Layout {
@@ -42,6 +54,8 @@ interface Layout {
 export class BoardScene extends Phaser.Scene {
   private gfx!: Phaser.GameObjects.Graphics;
   private layout!: Layout;
+  /** Canvas pixels per logical unit. Follows the screen so the board stays sharp. */
+  private resolution = 1;
   private flavors: FlavorDef[] = [];
   private selectedSlot: number | null = null;
   private previewCell: number | null = null;
@@ -67,7 +81,28 @@ export class BoardScene extends Phaser.Scene {
     this.input.on('pointermove', this.onMove, this);
     this.input.on('pointerup', this.onUp, this);
     this.input.keyboard?.on('keydown', this.onKey, this);
+    this.cameras.main.setOrigin(0, 0);
     this.loadLevel();
+    // Phaser only polls its parent twice a second, which left the old board size over the controls.
+    const stage = this.stage();
+    if (stage && typeof ResizeObserver !== 'undefined')
+      new ResizeObserver(() => this.fit()).observe(stage);
+  }
+
+  private stage(): HTMLElement | null {
+    return this.game.canvas.parentElement;
+  }
+
+  /** Lays the board out again when the space for it changed. */
+  private fit(): void {
+    const before = `${this.layout.height}/${this.resolution}`;
+    this.computeLayout();
+    if (before === `${this.layout.height}/${this.resolution}`) {
+      this.scale.refresh();
+      return;
+    }
+    this.clearFx();
+    this.setHintMarks(this.hint);
   }
 
   /** Called by the app whenever a level starts or restarts. */
@@ -99,11 +134,41 @@ export class BoardScene extends Phaser.Scene {
     const x0 = (LOGICAL_WIDTH - cs * s.columns) / 2;
     const y0 = PAD;
     const boardH = cs * s.rows;
-    const trayR = Math.min(40, Math.floor(LOGICAL_WIDTH / 3 / 2) - 8);
-    const trayY = y0 + boardH + 28 + trayR;
-    const height = trayY + trayR + PAD + 6;
-    this.layout = { cs, x0, y0, plateR: cs * 0.44, trayR, trayY, height };
-    this.scale.setGameSize(LOGICAL_WIDTH, height);
+    const box = this.stage()?.getBoundingClientRect();
+    const room = box && box.width > 0 ? (box.height / box.width) * LOGICAL_WIDTH : Infinity;
+    const sizes = TRAY_SIZES.map((t) => ({
+      ...t,
+      height: y0 + boardH + t.gap + 2 * t.radius + t.foot,
+    }));
+    const tray =
+      sizes.find((t) => t.height <= room) ?? (sizes[sizes.length - 1] as (typeof sizes)[0]);
+    const { height } = tray;
+    const trayY = y0 + boardH + tray.gap + tray.radius;
+    this.layout = { cs, x0, y0, plateR: cs * 0.44, trayR: tray.radius, trayY, height };
+
+    const width = box ? Math.min(box.width, (box.height * LOGICAL_WIDTH) / height) : 0;
+    const pixels = (width * (window.devicePixelRatio || 1)) / LOGICAL_WIDTH;
+    this.resolution = Math.min(MAX_RESOLUTION, Math.max(1, pixels));
+    this.scale.setGameSize(
+      Math.round(LOGICAL_WIDTH * this.resolution),
+      Math.round(height * this.resolution),
+    );
+    this.scale.refresh();
+    this.cameras.main.setZoom(this.resolution);
+  }
+
+  /** Pointer position in logical units. */
+  private at(p: Phaser.Input.Pointer): { x: number; y: number } {
+    return { x: p.x / this.resolution, y: p.y / this.resolution };
+  }
+
+  /** Page coordinates of a board cell or tray slot, for end-to-end tests. */
+  pagePoint(target: { cell: number } | { slot: number }): { x: number; y: number; size: number } {
+    const box = this.game.canvas.getBoundingClientRect();
+    const k = box.width / LOGICAL_WIDTH;
+    const p = 'cell' in target ? this.cellCenter(target.cell) : this.slotCenter(target.slot);
+    const size = ('cell' in target ? this.layout.cs : 2 * this.layout.trayR) * k;
+    return { x: box.x + p.x * k, y: box.y + p.y * k, size };
   }
 
   private cellCenter(cell: number): { x: number; y: number } {
@@ -173,20 +238,21 @@ export class BoardScene extends Phaser.Scene {
   private onDown(p: Phaser.Input.Pointer): void {
     sfx.unlock();
     if (this.session.state.status !== 'playing') return;
+    const { x, y } = this.at(p);
     if (this.picker) {
-      this.picker({ cell: this.cellAt(p.x, p.y), slot: this.slotAt(p.x, p.y) });
+      this.picker({ cell: this.cellAt(x, y), slot: this.slotAt(x, y) });
       return;
     }
-    const slot = this.slotAt(p.x, p.y);
+    const slot = this.slotAt(x, y);
     if (slot >= 0) {
-      this.pending = { slot, x: p.x, y: p.y, wasSelected: this.selectedSlot === slot };
+      this.pending = { slot, x, y, wasSelected: this.selectedSlot === slot };
       this.selectedSlot = slot;
       this.previewCell = null;
       this.render();
       this.notify();
       return;
     }
-    const cell = this.cellAt(p.x, p.y);
+    const cell = this.cellAt(x, y);
     if (cell < 0 || this.selectedSlot === null) {
       if (cell >= 0) this.cursorCell = cell;
       this.previewCell = null;
@@ -209,13 +275,14 @@ export class BoardScene extends Phaser.Scene {
 
   private onMove(p: Phaser.Input.Pointer): void {
     if (this.pending && p.isDown) {
-      if (!this.drag && Math.hypot(p.x - this.pending.x, p.y - this.pending.y) > 10) {
-        this.drag = { slot: this.pending.slot, x: p.x, y: p.y };
+      const { x, y } = this.at(p);
+      if (!this.drag && Math.hypot(x - this.pending.x, y - this.pending.y) > 10) {
+        this.drag = { slot: this.pending.slot, x, y };
       }
       if (this.drag) {
-        this.drag.x = p.x;
-        this.drag.y = p.y;
-        const cell = this.cellAt(p.x, p.y);
+        this.drag.x = x;
+        this.drag.y = y;
+        const cell = this.cellAt(x, y);
         this.previewCell = cell >= 0 && this.isEmptyLegal(this.drag.slot, cell) ? cell : null;
         this.render();
         this.notify();
@@ -245,6 +312,7 @@ export class BoardScene extends Phaser.Scene {
   }
 
   private onKey(ev: KeyboardEvent): void {
+    if (!this.hooks.acceptsKey(ev)) return;
     const s = this.session.state;
     const key = ev.key;
     if (key === 'z' || key === 'Z' || key === 'Backspace') {
@@ -269,7 +337,8 @@ export class BoardScene extends Phaser.Scene {
       ev.preventDefault();
       this.confirmPreview();
       return;
-    }
+    } else return;
+    this.hooks.onGameKey();
     this.render();
     this.notify();
   }
@@ -337,6 +406,7 @@ export class BoardScene extends Phaser.Scene {
             fontStyle: 'bold',
             color: '#ffffff',
           })
+          .setResolution(this.resolution)
           .setOrigin(0.5)
           .setDepth(5);
         this.hintTexts.push(text);
@@ -632,6 +702,7 @@ export class BoardScene extends Phaser.Scene {
         stroke: '#a85a00',
         strokeThickness: 6,
       })
+      .setResolution(this.resolution)
       .setOrigin(0.5)
       .setAlpha(0);
     this.fx.push(label);

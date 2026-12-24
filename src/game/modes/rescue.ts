@@ -1,4 +1,5 @@
-import { findSolution } from '../analysis/solver';
+import { lastWinnable } from '../analysis/failure';
+import { solve } from '../analysis/solver';
 import { createInitialState } from '../generation/expand';
 import { TOOL_IDS } from '../model/types';
 import type {
@@ -73,16 +74,14 @@ export function rescueFromState(
 }
 
 /**
- * Walks back along a finished timeline to the latest position the solver can still win from.
- * Returns the index into `states`, or null when none (within the budget) can be won.
+ * Index of the latest position on a finished timeline that the solver can still win from, or null
+ * when none is known.
  */
-export function lastRescuableIndex(states: readonly GameState[], budget = 40_000): number | null {
-  for (let i = states.length - 1; i >= 0; i--) {
-    const s = states[i] as GameState;
-    if (s.status !== 'playing') continue;
-    if (findSolution(s, budget).solved) return i;
-  }
-  return null;
+export function lastRescuableIndex(
+  states: readonly GameState[],
+  proofBudget = 4_000,
+): number | null {
+  return lastWinnable(states, proofBudget).index;
 }
 
 export function encodeRescue(level: LevelDefinition): string {
@@ -198,6 +197,6 @@ export function checkRescue(
   trayMode: TrayMode,
   budget = 200_000,
 ): RescueCheck {
-  const r = findSolution(createInitialState(level, { trayMode }), budget);
+  const r = solve(createInitialState(level, { trayMode }), budget);
   return r.solved ? 'solvable' : r.complete ? 'unsolvable' : 'unknown';
 }

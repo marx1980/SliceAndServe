@@ -1,18 +1,56 @@
 # Build Plan
 This is the source of truth for what should be built next.
 
+The order follows the review of the build on 2026-12-23: the core game settles first, and the Bakery Workshop comes last because its share codes and difficulty estimates depend on it.
+
 ## NEXT
 
-### 11. Phase 7: Bakery Workshop
+### 12. Rebalance
 Status: NEXT
 Goal:
-Puzzle editor, share codes and playtesting. See `06_IMPLEMENTATION_ROADMAP.md`.
+Make running out of space the threat, and make later levels harder than earlier ones.
+- Rebuild L04 to L30 around 12 to 16 cells with more supply than the order needs. In trials 14 cells and 5 flavours gave the ordinary agent 84% wins, with every loss from a full board.
+- Make a serving streak (cakes on back-to-back moves) the main combo. Chains stay a rare bonus.
+- Give the third hat goals that a win can miss. Reject a goal that more than 60% of ordinary wins earn.
+- Add two checks to `simulate:check`: the cause of losses, and the gap between a one-move and a two-move player.
+
+Done when: most losses come from a full board, and L30 is measurably harder than L11.
 
 ---
 
 ## QUEUED
 
-Phase 8 and later: see `06_IMPLEMENTATION_ROADMAP.md`.
+### 13. First minutes and feel
+- A new player starts on the first lesson board, not on a story over a list.
+- A finished cake is seen: slices travel, the cake forms, holds, then flies to its order.
+- The win dialog shows the recipe stamp and any bakery area just earned.
+- A home screen with Continue, Daily Bake, Levels, Modes and Bakery.
+- The keyboard ring shows only after a key press.
+- Level names in Croatian.
+- A hint leaves the board larger on short phone screens.
+
+Done when: a new player's first tap is a game move.
+
+### 14. Playtest
+Five people play L01 to L10 without help.
+
+Done when: they can say why they lost, and they choose to play on.
+
+### 15. New mechanics
+About one every seven levels: locked plate, double-layer slice, cooling rack. Two order types: orders in a set sequence, and orders to keep cells free.
+
+Done when: every changed level is verified in both tray models.
+
+### 16. Release polish (was Phase 8)
+Relaxed and Classic profiles, session-length notice, Player Promise, credits, accessibility audit, performance. The Pages deployment runs only after the tests pass; today every push to main goes live without waiting for them.
+
+Done when: the release checklist in `05_TESTING_SIMULATION_AND_ACCEPTANCE.md` passes.
+
+### 17. Bakery Workshop (was Phase 7)
+Puzzle editor, share codes and playtesting. See `06_IMPLEMENTATION_ROADMAP.md`.
+
+### Not scheduled
+Weekly goals, Rush Hour, Puzzle of the Week.
 
 ## COMPLETED
 
@@ -41,7 +79,7 @@ Phase 8 and later: see `06_IMPLEMENTATION_ROADMAP.md`.
 ### 10. Phase 6: modes (DONE)
 - Mode screen (Menu > Modes) with Daily Bake, Endless Service, Zen Kitchen, Rescue Kitchen, Recipe Challenges and Pass-the-Cake. Everything runs offline.
 - Daily Bake: pool of 42 pre-verified puzzles (three tiers) in `src/content/modes.json`; the local date picks the entry, the last seven days stay playable; results record moves, best chain, peak plates, score.
-- Endless Service: generated stages (more flavours, cakes and plates as stages rise), labelled Not solver-checked, seed and rules shown in Fair Bake.
+- Endless Service: generated stages (more flavours, cakes and plates as stages rise), seed and rules shown in Fair Bake.
 - Zen Kitchen: selectable goal, amount and flavour count; no score, no hats; a stuck board only offers undo and restart.
 - Rescue Kitchen: 10 near-full boards; a failed timeline converts to a Rescue puzzle (latest solver-confirmed position); share codes (`SSR1:`) import and export with validation and a solver check.
 - Recipe Challenges: 12 fixed boards with a visible queue and specified cakes.
@@ -56,13 +94,25 @@ Phase 8 and later: see `06_IMPLEMENTATION_ROADMAP.md`.
 - Rescue conversion has a browser test.
 - Tutorials (Menu > Tutorials): six lessons (Serve a cake, Orders, Chain, Undo, Hint, Tools) on the real rules engine. Only the scripted move is accepted, the target cell is ringed, one imperative label per step. Every lesson's script is replayed by a unit test in both tray models. A fresh profile sees the lesson list once.
 
+### 11. Fix pass (DONE)
+Nine faults found in the review of 2026-12-23:
+- Hints, Teach Me and loss reports use `solve()`: widening beam searches, then a bounded depth-first proof. All 60 level starts are solved within 600 search nodes. The first hint shows one winning line at once; the count of winning moves follows when every move is checked.
+- A new analysis stops the one before it. If the worker file fails or does not load in four seconds, the main thread answers.
+- Endless Service orders fewer cakes than the supply makes, and every stage is checked in both tray models before it is shown. The ordinary agent clears 99% at stage 1 and about 70% from stage 10 (120 games per stage).
+- A reload reopens the mode puzzle on the board. An Endless run keeps its stage and score until a new run starts.
+- The header shows the plates left. The campaign shows the score only as progress toward a score goal.
+- Tools take one row of fixed height, results are label and value rows, and result buttons stand two to a row. Board cells are at least 44 px on a 320 x 560 screen.
+- Game keys are ignored in dialogs and text fields, and Enter presses a focused button.
+- The board is drawn at the density of the screen.
+- A service worker stores the game, so it opens without a network.
+
 ---
 
 ## Decisions / Important Context
 - Plates never move between cells, so a cleared cake cannot create new adjacency. Resolution runs in rounds that re-examine only changed plates; chain depth counts rounds that completed a cake.
 - Tray model (slot or batch) is a setting applied at the next restart. Both consume the same fixed queue.
 - Level supply is generated from a seed with zero leftover slices; levels carry slack by making more cakes than the order needs.
-- Only the first two chef hats exist. Move targets are the larger per-mode best known line plus 3, and a test requires them to be reachable; most known lines are upper bounds (marked `?` in the report), not proven minimums.
+- Move targets are the larger per-mode best known line plus 3, and a test requires them to be reachable; most known lines are upper bounds (marked `?` in the report), not proven minimums.
 - Tools and energy are per level and do not carry over. Bakery restoration is cosmetic and gates nothing.
 - The campaign has no chain-depth orders: the ordinary agent rarely plans chains, so chain depth appears as mastery goals instead.
 - Level data: L01-L05 in `src/content/levels/index.ts`, L06-L30 in `campaign.json`; mastery in `mastery.json`; move targets in `targets.json`. After editing a level run `npm run verify-levels -- --write`, `npm run mastery` and `npm run set-targets`.
@@ -72,10 +122,11 @@ Phase 8 and later: see `06_IMPLEMENTATION_ROADMAP.md`.
 - Balance bands are targets: the check fails only when the 95% interval misses the band. For L01-L03 the ordinary agent only has a floor (85%) because random above 80% implies near-certain wins for stronger agents.
 - Receipt hashes ignore title and move target; changing rules, board, seed or orders marks receipts outdated.
 - Playwright cannot download its browser in the cloud workspace; use `PW_CHROME`.
-- Not deployed yet. GitHub Pages deployment is Phase 8.
+- Live at https://marx1980.github.io/SliceAndServe/. Every push to main deploys (`.github/workflows/pages.yml`).
+- `sw.js` is written by the build (`vite.config.ts`, template in `scripts/service-worker.js`). A new release takes over once all open tabs of the old one are closed; until then a page opened online already loads the new files.
+- Search limits are node counts, never time, so a position gets the same answer on every device.
 - Mode content: `npm run build-modes` rebuilds `modes.json` (add `-- daily`, `recipes` or `rescue` for one part). Every shipped entry is solver-checked in both tray models. Daily difficulty tiers are checked against the ordinary agent's win rate.
 - Mode puzzles never touch hats, the recipe book or the bakery.
 - Rescue conversion keeps the remaining orders, tray and queue; in batch mode a partly used tray becomes a fresh tray, so imported boards are re-checked in the player's current tray model.
-- Rush Hour and Puzzle of the Week are not part of Phase 6.
 - Tutorial lessons live in `src/content/tutorials.ts` as fixed layouts; progress is stored in `modes.tutorials`. They never touch hats, the bakery or campaign progress.
 

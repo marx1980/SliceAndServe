@@ -4,10 +4,18 @@ import { createInitialState, stateFromPlates } from '../../game/generation/expan
 import { applyCommand, legalMoves } from '../../game/rules/engine';
 import { createRng } from '../../game/rules/rng';
 import { boardMetrics } from '../../game/analysis/metrics';
-import { compareMoves, computeHints, evaluateMoves, explainMove } from '../../game/analysis/hints';
+import {
+  compareMoves,
+  completeHints,
+  evaluateMoves,
+  explainMove,
+  quickHints,
+  teachMove,
+  type HintData,
+} from '../../game/analysis/hints';
 import { applyAny } from '../../game/rules/apply';
 import { analyzeFailure } from '../../game/analysis/failure';
-import { findSolution, movesLowerBound } from '../../game/analysis/solver';
+import { findSolution, movesLowerBound, solve } from '../../game/analysis/solver';
 import type { GameState, PlacePlateCommand } from '../../game/model/types';
 
 /** Plays seeded random moves until the game ends; returns the line. */
@@ -48,11 +56,13 @@ describe('board metrics', () => {
 
 describe('hints', () => {
   const state = createInitialState(LEVELS[0]!);
-  const hints = computeHints(state);
+  const quick = quickHints(state);
+  const hints = completeHints(state, quick);
+  const evals = evaluateMoves(state);
 
   it('ranks solver-confirmed winning moves first', () => {
     const rank = { win: 0, unknown: 1, 'no-win': 2 } as const;
-    const ranks = hints.evals.map((e) => rank[e.verdict]);
+    const ranks = evals.map((e) => rank[e.verdict]);
     expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
     expect(hints.certainty).toBe('confirmed');
     expect(hints.best?.verdict).toBe('win');
@@ -68,6 +78,20 @@ describe('hints', () => {
     expect(s.status).toBe('won');
   });
 
+  it('keeps the first recommendation when every move has been checked', () => {
+    expect(quick.counted).toBe(false);
+    expect(quick.winningMoves).toBe(1);
+    expect(hints.counted).toBe(true);
+    expect(hints.best).toEqual(quick.best);
+    expect(hints.line).toEqual(quick.line);
+    expect(hints.cells).toEqual(quick.cells);
+    expect(hints.winningMoves).toBe(evals.filter((e) => e.verdict === 'win').length);
+    const count = (h: HintData) =>
+      explainMove(state, h.best!, h).find((r) => r.key === 'winningMoves')?.value;
+    expect(count(quick)).toBe(`≥ 1/${evals.length}`);
+    expect(count(hints)).toBe(`${hints.winningMoves}/${evals.length}`);
+  });
+
   it('explains a move with rows built from real engine numbers', () => {
     const best = hints.best!;
     const rows = explainMove(state, best, hints);
@@ -79,11 +103,54 @@ describe('hints', () => {
   });
 
   it('every evaluated verdict agrees with an independent solver run', () => {
-    for (const e of hints.evals.slice(0, 6)) {
+    for (const e of evals.slice(0, 6)) {
       const next = applyCommand(state, e.cmd).nextState;
       const s = next.status === 'won' ? { solved: true } : findSolution(next, 200_000);
       if (e.verdict === 'win') expect(s.solved).toBe(true);
     }
+  });
+});
+
+describe('quick solver', () => {
+  it('finds a winning line for every level start within a small search', () => {
+    for (const level of LEVELS) {
+      for (const trayMode of ['slot', 'batch'] as const) {
+        const start = createInitialState(level, { trayMode });
+        const r = solve(start, 0);
+        expect(r.solved, `${level.id} ${trayMode}`).toBe(true);
+        // The first hint waits for this search. A node takes well under a millisecond.
+        expect(r.nodes, `${level.id} ${trayMode}`).toBeLessThan(600);
+        let s = start;
+        for (const m of r.moves) s = applyCommand(s, m).nextState;
+        expect(s.status, `${level.id} ${trayMode}`).toBe('won');
+      }
+    }
+  }, 60_000);
+
+  it('agrees with the exhaustive search wherever both reach a verdict', () => {
+    let dead = 0;
+    for (let i = 0; i < 12; i++) {
+      const { states } = randomLine(createInitialState(LEVELS[3]!), `quick-${i}`);
+      for (const s of states.slice(-6, -1)) {
+        const quick = solve(s);
+        const full = findSolution(s, 20_000);
+        if (!full.complete || !quick.complete) continue;
+        expect(quick.solved).toBe(full.solved);
+        if (!full.solved) dead++;
+      }
+    }
+    expect(dead).toBeGreaterThan(0);
+  }, 60_000);
+
+  it('labels a position without a route as dead', () => {
+    const s = stateFromPlates({
+      rows: 1,
+      columns: 2,
+      cells: [{ row: 0, column: 0, slices: [0, 0] }],
+      tray: [[1, 1]],
+      orders: [{ kind: 'complete-any', count: 1 }],
+    });
+    expect(quickHints(s).certainty).toBe('dead');
   });
 });
 
@@ -100,6 +167,19 @@ describe('teach me comparison', () => {
       expect(c.chosen?.verdict).toBe('no-win');
     }
     expect(best.rows.find((r) => r.key === 'route')?.best).toBe(String(evals[0]!.lineLength));
+  });
+});
+
+describe('teach me for a played move', () => {
+  const state = createInitialState(LEVELS[3]!);
+  it('matches the recommended move and never calls a shorter win worse', () => {
+    const { best } = quickHints(state);
+    expect(teachMove(state, best!.cmd).matchesBest).toBe(true);
+    for (const cmd of legalMoves(state).slice(0, 12)) {
+      const c = teachMove(state, cmd);
+      if (c.chosen?.verdict === 'win' && c.best?.verdict === 'win')
+        expect(c.best.lineLength!).toBeLessThanOrEqual(c.chosen.lineLength!);
+    }
   });
 });
 

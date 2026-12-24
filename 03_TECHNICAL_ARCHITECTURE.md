@@ -107,7 +107,7 @@ Use localStorage initially with:
 
 Suspended puzzles preserve board, queue position, random state, order progress, full timeline, active branch, and tool state.
 
-Prepare for PWA installation only after the core game is stable.
+The production build stores itself for offline play with a service worker. Pages come from the network first and from the stored copy when it fails; other files come from the stored copy.
 
 ## Player-created puzzle format
 The editor must serialize:

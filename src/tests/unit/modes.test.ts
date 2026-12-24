@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import modesJson from '../../content/modes.json';
 import { findSolution } from '../../game/analysis/solver';
 import { createInitialState } from '../../game/generation/expand';
+import { HumanErrorAgent } from '../../game/simulation/agents/agents';
+import { playGame } from '../../game/simulation/play';
 import {
   DAILY_WINDOW,
   TIER_BY_WEEKDAY,
@@ -107,6 +109,33 @@ describe('endless, zen and pass generation', () => {
       expect(s.status).toBe('playing');
     }
   });
+  it('every endless stage has spare cakes and a winning line in both tray models', () => {
+    for (const seed of ['sunny', 'pie']) {
+      for (let stage = 1; stage <= 16; stage++) {
+        const level = endlessLevel(seed, stage);
+        const rules = endlessRules(stage);
+        expect(level.orders).toEqual([{ kind: 'complete-any', count: rules.order }]);
+        expect(rules.cakes).toBeGreaterThan(rules.order);
+        for (const trayMode of ['slot', 'batch'] as const)
+          expect(checkRescue(level, trayMode, 0), `${level.id} ${trayMode}`).toBe('solvable');
+      }
+    }
+  }, 60_000);
+  it('ordinary play clears most endless stages, early ones more often than late ones', () => {
+    const rate = (stage: number): number => {
+      let won = 0;
+      for (let k = 0; k < 24; k++) {
+        const level = endlessLevel(`s${k % 8}`, stage);
+        if (playGame(level, HumanErrorAgent, k, k % 2 ? 'batch' : 'slot').won) won++;
+      }
+      return won / 24;
+    };
+    const early = rate(1);
+    const late = rate(14);
+    expect(early).toBeGreaterThanOrEqual(0.9);
+    expect(late).toBeGreaterThanOrEqual(0.4);
+    expect(late).toBeLessThan(early);
+  }, 60_000);
   it('zen goals produce playable puzzles', () => {
     for (const goal of ['any', 'distinct', 'flavor'] as const) {
       const level = zenLevel({ goal, amount: 4, flavors: 3, seed: 'z' });

@@ -9,6 +9,8 @@ export default defineConfig({
   timeout: 30000,
   use: {
     baseURL: 'http://localhost:4173/',
+    // Stored files would hide network changes a test makes; the offline test turns this back on.
+    serviceWorkers: 'block',
     launchOptions: { executablePath, args: ['--no-sandbox'] },
   },
   webServer: {

@@ -1,66 +1,107 @@
-import type { GameState, Command } from '../model/types';
+import type { Command, GameState, PlacePlateCommand } from '../model/types';
 import type { FailureReport } from './failure';
-import { analyzeFailure } from './failure';
-import type { HintData } from './hints';
-import { computeHints } from './hints';
+import type { HintData, TeachComparison } from './hints';
+import { runAnalysis, type AnalysisStep } from './run';
 
-export type AnalysisRequest =
-  | { id: number; type: 'hints'; state: GameState }
-  | { id: number; type: 'failure'; states: GameState[]; moves: Command[] };
+/** What each kind of analysis needs, and what it answers with. */
+export interface AnalysisJobs {
+  hints: { input: { state: GameState }; result: HintData };
+  teach: { input: { state: GameState; played: PlacePlateCommand }; result: TeachComparison };
+  failure: { input: { states: GameState[]; moves: Command[] }; result: FailureReport };
+}
+export type AnalysisKind = keyof AnalysisJobs;
 
-export type AnalysisResponse =
-  | { id: number; type: 'hints'; result: HintData }
-  | { id: number; type: 'failure'; result: FailureReport };
+export type AnalysisRequest = {
+  [K in AnalysisKind]: { id: number; kind: K } & AnalysisJobs[K]['input'];
+}[AnalysisKind];
+
+export type AnalysisMessage = { ready: true } | ({ id: number } & AnalysisStep);
+
+/** A worker file that has not loaded by now is treated as missing. */
+const READY_TIMEOUT_MS = 4_000;
+
+interface ActiveJob {
+  request: AnalysisRequest;
+  onResult: (result: never, done: boolean) => void;
+}
 
 let worker: Worker | null = null;
+let workerBroken = false;
+let readyTimer: ReturnType<typeof setTimeout> | undefined;
+let active: ActiveJob | null = null;
 let nextId = 1;
-const waiting = new Map<number, (r: AnalysisResponse) => void>();
+
+function dropWorker(): void {
+  clearTimeout(readyTimer);
+  worker?.terminate();
+  worker = null;
+}
+
+/** The solver file is missing or failed: answer on this thread, now and for later requests. */
+function useMainThread(): void {
+  dropWorker();
+  workerBroken = true;
+  if (active) runHere(active);
+}
+
+function deliver(id: number, result: unknown, done: boolean): void {
+  const job = active;
+  if (!job || job.request.id !== id) return;
+  if (done) active = null;
+  job.onResult(result as never, done);
+}
+
+/** Only the first answer is computed here, because the full check would freeze the game. */
+function runHere(job: ActiveJob): void {
+  setTimeout(() => {
+    if (active !== job) return;
+    const first = runAnalysis(job.request).next();
+    if (!first.done) deliver(job.request.id, first.value.result, true);
+  }, 0);
+}
 
 function getWorker(): Worker | null {
-  if (worker) return worker;
+  if (worker || workerBroken) return worker;
   if (typeof Worker === 'undefined' || import.meta.env.VITE_NO_WORKER) return null;
   try {
-    worker = new Worker(new URL('./analysis.worker.ts', import.meta.url), { type: 'module' });
-    worker.onmessage = (e: MessageEvent<AnalysisResponse>) => {
-      const done = waiting.get(e.data.id);
-      waiting.delete(e.data.id);
-      done?.(e.data);
+    const w = new Worker(new URL('./analysis.worker.ts', import.meta.url), { type: 'module' });
+    w.onmessage = (e: MessageEvent<AnalysisMessage>) => {
+      if ('ready' in e.data) clearTimeout(readyTimer);
+      else deliver(e.data.id, e.data.result, e.data.done);
     };
-    worker.onerror = () => {
-      // Fall back to the main thread for later requests.
-      worker = null;
-    };
+    w.onerror = useMainThread;
+    readyTimer = setTimeout(useMainThread, READY_TIMEOUT_MS);
+    worker = w;
   } catch {
-    worker = null;
+    workerBroken = true;
   }
   return worker;
 }
 
-function request(
-  build: (id: number) => AnalysisRequest,
-  inline: () => AnalysisResponse['result'],
-): Promise<AnalysisResponse['result']> {
+/** Stops the running analysis, for example because the board changed. Its answer never arrives. */
+export function cancelAnalysis(): void {
+  if (!active) return;
+  active = null;
+  // The solver does not pause for messages, so a busy worker can only be replaced.
+  dropWorker();
+}
+
+/**
+ * Starts an analysis and stops the one before it. `onResult` can be called more than once: hints
+ * answer first with one winning line and then, with `done` true, with every move checked.
+ */
+export function requestAnalysis<K extends AnalysisKind>(
+  kind: K,
+  input: AnalysisJobs[K]['input'],
+  onResult: (result: AnalysisJobs[K]['result'], done: boolean) => void,
+): void {
+  cancelAnalysis();
+  const job: ActiveJob = {
+    request: { id: nextId++, kind, ...input } as AnalysisRequest,
+    onResult: onResult as ActiveJob['onResult'],
+  };
+  active = job;
   const w = getWorker();
-  const id = nextId++;
-  if (!w) {
-    return new Promise((resolve) => setTimeout(() => resolve(inline()), 0));
-  }
-  return new Promise((resolve) => {
-    waiting.set(id, (r) => resolve(r.result));
-    w.postMessage(build(id));
-  });
-}
-
-export function requestHints(state: GameState): Promise<HintData> {
-  return request(
-    (id) => ({ id, type: 'hints', state }),
-    () => computeHints(state),
-  ) as Promise<HintData>;
-}
-
-export function requestFailure(states: GameState[], moves: Command[]): Promise<FailureReport> {
-  return request(
-    (id) => ({ id, type: 'failure', states, moves }),
-    () => analyzeFailure(states, moves),
-  ) as Promise<FailureReport>;
+  if (w) w.postMessage(job.request);
+  else runHere(job);
 }

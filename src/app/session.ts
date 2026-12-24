@@ -2,6 +2,7 @@ import { NO_TOOLS, TOOL_IDS } from '../game/model/types';
 import type {
   ToolId,
   ModeId,
+  PuzzleMode,
   Command,
   LevelDefinition,
   EngineResult,
@@ -18,6 +19,7 @@ import { History } from '../game/history/history';
 import { LEVELS } from '../content/levels';
 import { LESSONS, lessonById, type Lesson } from '../content/tutorials';
 import { endlessLevel } from '../game/modes/generate';
+import { activePuzzle } from './puzzles';
 import {
   clearSuspended,
   loadProgress,
@@ -28,6 +30,8 @@ import {
   recordModeWin,
   saveProgress,
   saveSettings,
+  type EndlessRun,
+  type ModeProgress,
   type Progress,
   type Settings,
 } from '../save/storage';
@@ -48,7 +52,7 @@ export class GameSession {
   /** Which mode the current puzzle belongs to. Only campaign puzzles touch hats and the bakery. */
   mode: ModeId = 'campaign';
   /** Running Endless Service session: seed, stage and score banked from cleared stages. */
-  endless = { seed: '', stage: 0, banked: 0 };
+  endless: EndlessRun = { seed: '', stage: 0, banked: 0 };
   /** Running tutorial lesson and the index of the step the player must do next. */
   tutorial: { lesson: Lesson; step: number } | null = null;
   private listeners: Listener[] = [];
@@ -56,7 +60,27 @@ export class GameSession {
   constructor() {
     const last = LEVELS.find((l) => l.id === this.progress.lastLevel);
     if (last) this.level = last;
+    const { active, endless } = this.progress.modes;
+    const puzzle = activePuzzle(this.progress.modes);
+    if (active && puzzle) {
+      this.level = puzzle;
+      this.mode = active.mode;
+      if (active.mode === 'endless' && endless.run) this.endless = endless.run;
+    }
     this.history = this.restoreOrNew(this.level);
+  }
+
+  private updateModes(patch: Partial<ModeProgress>): void {
+    this.progress = { ...this.progress, modes: { ...this.progress.modes, ...patch } };
+    saveProgress(this.progress);
+  }
+
+  /** The run to resume: this stage, or the next one as soon as this one is cleared. */
+  private get endlessRun(): EndlessRun {
+    const { seed, stage, banked } = this.endless;
+    return this.state.status === 'won'
+      ? { seed, stage: stage + 1, banked: banked + this.state.score }
+      : this.endless;
   }
 
   /** Resumes the saved timeline for a level when it still fits, otherwise starts fresh. */
@@ -78,6 +102,11 @@ export class GameSession {
   /** Autosave after every stable state change. A finished or untouched timeline is not stored. */
   private suspend(): void {
     if (this.mode === 'tutorial') return;
+    // Going back into a cleared stage makes it the one to resume.
+    const run = this.endlessRun;
+    const { endless } = this.progress.modes;
+    if (this.mode === 'endless' && endless.run?.stage !== run.stage)
+      this.updateModes({ endless: { ...endless, run } });
     const h = this.history;
     if (h.length <= 1 && h.cursorId === 0) {
       clearSuspended(this.level.id);
@@ -120,12 +149,13 @@ export class GameSession {
     this.tutorial = null;
     this.history = this.restoreOrNew(this.level);
     this.progress = { ...this.progress, lastLevel: this.level.id };
-    saveProgress(this.progress);
+    this.updateModes({ active: null });
     this.emit({ kind: 'level' });
   }
 
   /** Starts any non-campaign puzzle. Its timeline autosaves under the puzzle id like campaign levels. */
-  startPuzzle(level: LevelDefinition, mode: ModeId): void {
+  startPuzzle(level: LevelDefinition, mode: PuzzleMode): void {
+    this.updateModes({ active: { mode, levelId: level.id } });
     this.level = level;
     this.mode = mode;
     this.tutorial = null;
@@ -135,15 +165,16 @@ export class GameSession {
 
   startEndless(seed: string, stage = 1, banked = 0): void {
     this.endless = { seed, stage, banked };
-    this.progress = {
-      ...this.progress,
-      modes: {
-        ...this.progress.modes,
-        endless: { ...this.progress.modes.endless, lastSeed: seed },
-      },
-    };
-    saveProgress(this.progress);
+    this.updateModes({
+      endless: { ...this.progress.modes.endless, lastSeed: seed, run: this.endless },
+    });
     this.startPuzzle(endlessLevel(seed, stage), 'endless');
+  }
+
+  /** Back to the saved run, at the stage it had reached. */
+  resumeEndless(): void {
+    const run = this.progress.modes.endless.run;
+    if (run) this.startEndless(run.seed, run.stage, run.banked);
   }
 
   nextEndless(): void {
@@ -315,6 +346,7 @@ export class GameSession {
             ...e,
             bestStage: Math.max(e.bestStage, this.endless.stage),
             bestScore: Math.max(e.bestScore, total),
+            run: this.endlessRun,
           },
         },
       };

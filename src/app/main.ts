@@ -14,19 +14,20 @@ import { setVolume } from '../ui/sound';
 import { t } from '../ui/strings';
 import { applyCommand } from '../game/rules/engine';
 import { applyAny, isToolCommand } from '../game/rules/apply';
-import { compareMoves, explainMove, type HintData } from '../game/analysis/hints';
+import { explainMove, type HintData } from '../game/analysis/hints';
 import type { FailureReport } from '../game/analysis/failure';
 import { receiptStatus, type Receipt } from '../game/analysis/receipt';
-import { requestFailure, requestHints } from '../game/analysis/client';
+import { cancelAnalysis, requestAnalysis } from '../game/analysis/client';
 import type { EngineResult, GameState, OrderSpec, PlacePlateCommand } from '../game/model/types';
 import { hatCount, completedCount, exportSaves, importSaves } from '../save/storage';
 import type { AnimationSpeed, Language, PlateTheme, TrayModeSetting } from '../save/storage';
 import { buildBakery, buildRecipes, goalLabel, showEnding, showStory } from './panels';
 import { createToolsUi } from './toolsUi';
-import { addRescue, buildModes, MODES } from './modes';
+import { addRescue, buildModes } from './modes';
+import { MODES } from './puzzles';
 import { LESSONS } from '../content/tutorials';
-import { lastRescuableIndex, rescueFromState } from '../game/modes/rescue';
-import type { LevelDefinition, ModeId, ToolId } from '../game/model/types';
+import { rescueFromState } from '../game/modes/rescue';
+import type { LevelDefinition, PuzzleMode, ToolId } from '../game/model/types';
 
 const $ = <T extends HTMLElement>(id: string): T => {
   const el = document.getElementById(id);
@@ -63,6 +64,8 @@ const scene = new BoardScene(session, {
     announceMove(result);
     teachAfterMove(result);
   },
+  acceptsKey: boardHasKeys,
+  onGameKey: () => $('stage').focus({ preventScroll: true }),
 });
 
 new Phaser.Game({
@@ -80,6 +83,15 @@ new Phaser.Game({
     },
   },
 });
+
+/** Game keys belong to the board: not while a dialog is open or another control wants the key. */
+function boardHasKeys(ev: KeyboardEvent): boolean {
+  if (document.querySelector('.overlay[aria-modal="true"]:not([hidden])')) return false;
+  const focused = document.activeElement;
+  if (focused?.matches('input, textarea, select')) return false;
+  // Enter and Space press the focused button.
+  return !((ev.key === 'Enter' || ev.key === ' ') && focused instanceof HTMLButtonElement);
+}
 
 const tools = createToolsUi(session, scene, document.getElementById('tools') as HTMLElement);
 
@@ -160,26 +172,37 @@ function renderQueue(): void {
 function updateHud(selectedSlot: number | null): void {
   const state = session.state;
   const mode = session.mode;
-  $('level-title').textContent =
-    mode === 'campaign'
-      ? `${session.level.id.replace('L', '')}. ${session.level.title}`
-      : mode === 'tutorial'
-        ? `${L('tutorials')}: ${L(session.tutorial?.lesson.titleKey ?? 'tutorials')}`
+  const title = $('level-title');
+  if (mode === 'campaign')
+    title.textContent = `${session.level.id.replace('L', '')}. ${session.level.title}`;
+  else {
+    const name = document.createElement('small');
+    name.textContent = L(mode === 'tutorial' ? 'tutorials' : mode);
+    title.replaceChildren(
+      name,
+      ' ',
+      mode === 'tutorial'
+        ? L(session.tutorial?.lesson.titleKey ?? 'tutorials')
         : mode === 'endless'
-          ? `${L('endless')} ${L('stage')} ${session.endless.stage}`
-          : `${L(mode === 'recipe' ? 'recipe' : mode)} ${session.level.title}`;
-  $('v-moves').textContent = `${L('moves')} ${state.moveNumber}`;
-  $('v-target').textContent =
-    mode === 'campaign' ? `${L('target')} ${session.level.moveTarget}` : '';
-  $('v-score').textContent =
-    mode === 'zen'
-      ? ''
-      : `${L('score')} ${mode === 'endless' ? session.endless.banked + state.score : state.score}`;
+          ? `${L('stage')} ${session.endless.stage}`
+          : session.level.title,
+    );
+  }
+  const score = mode === 'endless' ? session.endless.banked + state.score : state.score;
+  const goal = mode === 'campaign' ? session.level.mastery : undefined;
+  $('v-moves').textContent =
+    mode === 'campaign'
+      ? `${L('moves')} ${state.moveNumber}/${session.level.moveTarget}`
+      : `${L('moves')} ${state.moveNumber}`;
+  const platesLeft = state.tray.filter(Boolean).length + state.queue.length - state.queueIndex;
+  $('v-plates').textContent = `${L('platesLeft')} ${platesLeft}`;
+  // The campaign shows the score only as progress toward a score goal; its orders count the cakes.
+  $('v-score').textContent = mode === 'zen' || mode === 'campaign' ? '' : `${L('score')} ${score}`;
   $('v-goal').textContent =
     mode === 'pass'
       ? `${L('player')} ${session.passPlayer() + 1}`
-      : session.level.mastery && mode === 'campaign'
-        ? `★ ${goalLabel(lang(), session.level.mastery)}`
+      : goal
+        ? `★ ${goalLabel(lang(), goal, score)}`
         : '';
   renderQueue();
   renderLesson();
@@ -243,6 +266,7 @@ function announceMove(result: EngineResult): void {
   if (a.cakesCompleted > 0) parts.push(`${L('cakes')} ${a.cakesCompleted}`);
   if (a.chainDepth > 1) parts.push(`${L('chain')} ${a.chainDepth}`);
   $('sr-status').textContent = parts.join('. ');
+  if (result.nextState.status === 'lost') explainLoss();
   scheduleResult();
 }
 
@@ -293,7 +317,9 @@ function applyStrings(): void {
 
 function moveText(plate: readonly number[] | null, cmd: PlacePlateCommand): string {
   const where = `${cmd.row + 1},${cmd.column + 1}`;
-  return plate ? `${describePlate(plate, flavorNames())} → ${where}` : where;
+  if (!plate) return where;
+  // Lines break between flavours, never before a count or the cell.
+  return `${describePlate(plate, flavorNames()).replace(/ (?=\d)/g, '\u00a0')} →\u00a0${where}`;
 }
 
 function rowsList(
@@ -302,15 +328,19 @@ function rowsList(
   header?: string[],
 ): void {
   into.replaceChildren();
-  into.classList.toggle('three', (rows[0]?.values.length ?? 1) > 1);
+  const columns = rows[0]?.values.length ?? 1;
+  into.classList.toggle('three', columns > 1);
   const add = (label: string, values: string[]): void => {
-    const dt = document.createElement('dt');
-    dt.textContent = label;
-    into.appendChild(dt);
-    for (const v of values) {
-      const dd = document.createElement('dd');
-      dd.textContent = v;
-      into.appendChild(dd);
+    const cells = [
+      Object.assign(document.createElement('dt'), { textContent: label }),
+      ...values.map((v) => Object.assign(document.createElement('dd'), { textContent: v })),
+    ];
+    if (columns > 1) into.append(...cells);
+    else {
+      // Every row shares its width by itself, so one long value does not squeeze all labels.
+      const row = document.createElement('div');
+      row.append(...cells);
+      into.appendChild(row);
     }
   };
   if (header) add('', header);
@@ -337,10 +367,10 @@ interface HintSession {
   rung: number;
 }
 let hint: HintSession | null = null;
-let hintToken = 0;
+/** Position a hint is being computed for. */
+let hintFor: GameState | null = null;
 let demoRunning = false;
 let demoCancel = false;
-const teachCache = new WeakMap<GameState, Promise<HintData>>();
 
 function coach(): HTMLElement {
   return $('coach');
@@ -348,8 +378,9 @@ function coach(): HTMLElement {
 
 function closeCoach(): void {
   if (demoRunning) return;
-  hintToken++;
+  cancelAnalysis();
   hint = null;
+  hintFor = null;
   coach().hidden = true;
   coach().replaceChildren();
   scene.setHintMarks(null);
@@ -381,13 +412,16 @@ function startHint(): void {
     return;
   }
   const state = session.state;
-  const token = ++hintToken;
+  if (hintFor === state) return;
+  hintFor = state;
   coach().hidden = false;
   coach().replaceChildren(coachHead(`${L('hint')} ${L('analyzing')}`));
-  void requestHints(state).then((data) => {
-    if (token !== hintToken || session.state !== state) return;
-    hint = { state, data, rung: 1 };
-    renderHint();
+  requestAnalysis('hints', { state }, (data) => {
+    if (session.state !== state || demoRunning) return;
+    const shown = hint;
+    hint = { state, data, rung: shown?.rung ?? 1 };
+    // The second answer usually adds only the count of winning moves, which rung 4 shows.
+    if (!shown || shown.rung === 4 || shown.data.certainty !== data.certainty) renderHint();
   });
 }
 
@@ -432,7 +466,7 @@ function renderHint(): void {
   }
   scene.setHintMarks(marks);
 
-  if (rung >= 4) {
+  if (rung === 4) {
     const rows = explainMove(state, best, data).map((r) => ({
       label: L(r.key),
       values: [r.value],
@@ -465,6 +499,7 @@ async function demonstrate(line: PlacePlateCommand[]): Promise<void> {
   if (demoRunning) return;
   demoRunning = true;
   demoCancel = false;
+  cancelAnalysis();
   const el = coach();
   el.replaceChildren();
   const head = coachHead(L('showSolution'));
@@ -484,19 +519,16 @@ async function demonstrate(line: PlacePlateCommand[]): Promise<void> {
   closeCoach();
 }
 
-function prefetchTeach(state: GameState): void {
-  if (!session.settings.teachMe || state.status !== 'playing' || teachCache.has(state)) return;
-  teachCache.set(state, requestHints(state));
-}
-
 function teachAfterMove(result: EngineResult): void {
   if (!session.settings.teachMe || demoRunning) return;
+  // The result screen explains a lost game.
+  if (result.nextState.status === 'lost') return;
   const before = result.previousState;
   const played = session.history.moves.at(-1);
   if (!played) return;
   if (isToolCommand(played)) {
     // Tools are not placements, so there is no move to compare; report what the position now offers.
-    void requestHints(result.nextState).then((data) => {
+    requestAnalysis('hints', { state: result.nextState }, (data) => {
       if (session.state !== result.nextState) return;
       const el = coach();
       el.hidden = false;
@@ -512,14 +544,11 @@ function teachAfterMove(result: EngineResult): void {
       });
       head.appendChild(button(L('close'), closeCoach));
       el.appendChild(head);
-      prefetchTeach(result.nextState);
     });
     return;
   }
-  const pending = teachCache.get(before) ?? requestHints(before);
-  void pending.then((data) => {
+  requestAnalysis('teach', { state: before, played }, (cmp) => {
     if (session.state !== result.nextState) return;
-    const cmp = compareMoves(before, played, data.evals);
     const el = coach();
     el.hidden = false;
     el.replaceChildren();
@@ -543,7 +572,6 @@ function teachAfterMove(result: EngineResult): void {
       [L('you'), L('best')],
     );
     el.appendChild(dl);
-    prefetchTeach(result.nextState);
   });
 }
 
@@ -661,7 +689,6 @@ function buildSettings(): void {
     s.teachMe ? 'on' : 'off',
     (v) => {
       session.updateSettings({ teachMe: v === 'on' });
-      if (v === 'on') prefetchTeach(session.state);
       buildSettings();
     },
   );
@@ -825,6 +852,31 @@ function scheduleResult(): void {
   resultTimer = window.setTimeout(showResult, 500 + 700 * animFactor());
 }
 
+/** The lost game being explained. The report is worked out while the last move still animates. */
+let loss: {
+  state: GameState;
+  report: FailureReport | null;
+  onReport: ((r: FailureReport) => void) | null;
+} | null = null;
+
+function explainLoss(): void {
+  if (session.mode === 'zen' || session.mode === 'tutorial') return;
+  const current: NonNullable<typeof loss> = {
+    state: session.state,
+    report: null,
+    onReport: null,
+  };
+  loss = current;
+  requestAnalysis(
+    'failure',
+    { states: session.history.statesToCursor(), moves: [...session.history.moves] },
+    (report) => {
+      current.report = report;
+      current.onReport?.(report);
+    },
+  );
+}
+
 const TOOL_KEY: Record<ToolId, string> = {
   server: 'cakeServer',
   mitt: 'ovenMitt',
@@ -886,24 +938,53 @@ function nextSibling(): LevelDefinition | null {
   return i >= 0 ? (list[i + 1] ?? null) : null;
 }
 
-/** Walks the finished timeline back to the last position the solver can still win from. */
-async function convertToRescue(): Promise<void> {
-  const states = session.history.statesToCursor();
-  const idx = lastRescuableIndex(states);
-  const note = $('result-analysis');
-  if (idx === null) {
-    rowsList(note, [{ label: L('nothingToRescue'), values: [''] }]);
-    return;
-  }
+/** Saves a position from the lost game as a Rescue puzzle and opens its code. */
+function convertToRescue(from: GameState): void {
   const level = rescueFromState(
-    states[idx] as GameState,
+    from,
     session.level,
     `X${Date.now().toString(36)}`,
     `${session.progress.modes.rescues.length + 1}`,
   );
-  const code = addRescue(session, level);
-  show('result', false);
-  openModes(code);
+  openModes(addRescue(session, level));
+}
+
+/** Label and value rows for a finished game. */
+function resultRows(state: GameState): Array<{ label: string; values: string[] }> {
+  const rows: Array<{ label: string; values: string[] }> = [];
+  const add = (key: string, value: string | number): void => {
+    rows.push({ label: L(key), values: [String(value)] });
+  };
+  const mark = (ok: boolean): string => (ok ? '✓' : '✗');
+  const { mode } = session;
+  const won = state.status === 'won';
+  if (won && mode === 'campaign') {
+    const earned = session.hatsFor(state);
+    add('hatMoves', `${state.moveNumber}/${session.level.moveTarget} ${mark(earned.moves)}`);
+    if (session.level.mastery)
+      add('hatMastery', `${goalLabel(lang(), session.level.mastery)} ${mark(earned.mastery)}`);
+    add('score', state.score);
+    return rows;
+  }
+  if (mode === 'endless') add('stage', session.endless.stage);
+  add('moves', state.moveNumber);
+  if (won && mode === 'pass') {
+    session.passStats().forEach((p, i) => {
+      rows.push({
+        label: `${L('player')} ${i + 1}`,
+        values: [`${L('cakes')} ${p.cakes} · ${L('score')} ${p.score}`],
+      });
+    });
+    return rows;
+  }
+  if (mode === 'zen' || (won && mode === 'tutorial')) return rows;
+  add('score', mode === 'endless' ? session.endless.banked + state.score : state.score);
+  if (won && mode !== 'endless') {
+    const w = session.winStats();
+    add('chain', w.chain);
+    add('peak', w.peak);
+  }
+  return rows;
 }
 
 function showResult(): void {
@@ -925,52 +1006,19 @@ function showResult(): void {
           : state.tray.every((p) => p === null) && state.board.some((p) => p === null)
             ? L('noPlates')
             : L('noSpace');
-  const values = $('result-values');
-  values.replaceChildren();
-  const add = (text: string, cls?: string): void => {
-    const s = document.createElement('span');
-    s.textContent = text;
-    if (cls) s.className = cls;
-    values.appendChild(s);
-  };
-  if (state.status === 'won' && session.mode !== 'campaign' && session.mode !== 'tutorial') {
-    const w = session.winStats();
-    add(`${L('moves')} ${w.moves}`);
-    if (session.mode === 'endless') {
-      add(`${L('stage')} ${session.endless.stage}`);
-      add(`${L('score')} ${session.endless.banked + w.score}`);
-    } else if (session.mode === 'pass') {
-      const ps = session.passStats();
-      ps.forEach((p, i) =>
-        add(`${L('player')} ${i + 1}: ${L('cakes')} ${p.cakes} · ${L('score')} ${p.score}`),
-      );
-    } else if (session.mode !== 'zen') {
-      add(`${L('score')} ${w.score}`);
-      add(`${L('chain')} ${w.chain}`);
-      add(`${L('peak')} ${w.peak}`);
-    }
-  } else if (state.status === 'won' && session.mode === 'campaign') {
+  const hatsLine = $('result-hats');
+  hatsLine.hidden = state.status !== 'won' || session.mode !== 'campaign';
+  if (!hatsLine.hidden) {
     const earned = session.hatsFor(state);
-    add(hats(1 + (earned.moves ? 1 : 0) + (earned.mastery ? 1 : 0)), 'hats-big');
-    add(
-      `${L('hatMoves')} ${state.moveNumber}/${session.level.moveTarget} ${earned.moves ? '✓' : '✗'}`,
-    );
-    if (session.level.mastery) {
-      add(
-        `${L('hatMastery')} ${goalLabel(lang(), session.level.mastery)} ${earned.mastery ? '✓' : '✗'}`,
-      );
-    }
+    hatsLine.textContent = hats(1 + (earned.moves ? 1 : 0) + (earned.mastery ? 1 : 0));
   }
-  if (session.mode === 'campaign' || state.status !== 'won') {
-    add(`${L('moves')} ${state.moveNumber}`);
-    if (session.mode !== 'zen') add(`${L('score')} ${state.score}`);
-  }
+  rowsList($('result-values'), resultRows(state));
 
   const analysis = $('result-analysis');
   analysis.replaceChildren();
   const actions = $('result-actions');
   actions.replaceChildren();
-  const act = (key: string, fn: () => void, primary = false, front = false): void => {
+  const act = (key: string, fn: () => void, primary = false): HTMLButtonElement => {
     const b = button(
       L(key),
       () => {
@@ -979,8 +1027,8 @@ function showResult(): void {
       },
       `btn${primary ? ' primary' : ''}`,
     );
-    if (front) actions.prepend(b);
-    else actions.appendChild(b);
+    actions.appendChild(b);
+    return b;
   };
   if (session.mode === 'tutorial') {
     const nextLesson = session.nextLessonId();
@@ -992,49 +1040,47 @@ function showResult(): void {
     if (next) act('next', () => startLevel(next), true);
     if (session.mode === 'endless') act('next', () => session.nextEndless(), true);
     const sibling = nextSibling();
-    if (sibling) act('next', () => startMode(sibling, session.mode), true);
+    if (sibling) act('next', () => startMode(sibling, session.mode as PuzzleMode), true);
     act('watch', () => void replayActive());
     act('replay', () => session.restart());
   } else {
-    act('explore', () => undefined, true);
+    const explained = loss?.state === state ? loss : null;
+    // These wait for the report. They hold their places, so no button moves under a finger.
+    const target: { index: number; cmd: PlacePlateCommand | null } = { index: 0, cmd: null };
+    const retry = explained ? act('retry', () => session.seek(target.index), true) : null;
+    const watchAlt = explained
+      ? act('watchAlt', () => {
+          session.seek(target.index);
+          const { cmd } = target;
+          if (cmd) window.setTimeout(() => scene.playCommand(cmd), 300);
+        })
+      : null;
+    act('explore', () => undefined, !explained);
     act('restart', () => session.restart());
-    if (session.mode !== 'zen') act('toRescue', () => void convertToRescue());
-    // Failure analysis runs in a worker; the neutral summary appears when it is ready.
-    const states = session.history.statesToCursor();
-    const moves = [...session.history.moves];
-    const analysable = true;
-    if (analysable && session.mode !== 'zen')
-      analysis.appendChild(
-        Object.assign(document.createElement('dt'), { textContent: L('analyzing') }),
-      );
-    if (analysable && session.mode !== 'zen')
-      void requestFailure(states, moves).then((report) => {
-        if (session.state !== state || $('result').hidden) return;
+    const rescue = explained
+      ? act('toRescue', () => {
+          const from = session.history.statesToCursor()[target.index];
+          if (from) convertToRescue(from);
+        })
+      : null;
+    if (explained && retry && watchAlt && rescue) {
+      retry.disabled = watchAlt.disabled = rescue.disabled = true;
+      const fill = (report: FailureReport): void => {
         rowsList(analysis, failureRows(report, state));
-        const idx = report.lastWinningIndex;
-        if (idx !== null) {
-          if (report.alternative) {
-            const alt = report.alternative.cmd;
-            actions.prepend(
-              button(L('watchAlt'), () => {
-                show('result', false);
-                session.seek(idx);
-                window.setTimeout(() => scene.playCommand(alt), 300);
-              }),
-            );
-          }
-          actions.prepend(
-            button(
-              `${L('retry')} ${idx}`,
-              () => {
-                show('result', false);
-                session.seek(idx);
-              },
-              'btn primary',
-            ),
-          );
-        }
-      });
+        if (report.lastWinningIndex === null) return;
+        target.index = report.lastWinningIndex;
+        target.cmd = report.alternative?.cmd ?? null;
+        retry.textContent = `${L('retry')} ${target.index}`;
+        retry.disabled = rescue.disabled = false;
+        watchAlt.disabled = !target.cmd;
+        if (document.activeElement === document.body) retry.focus();
+      };
+      if (explained.report) fill(explained.report);
+      else {
+        rowsList(analysis, [{ label: L('analyzing'), values: [''] }]);
+        explained.onReport = fill;
+      }
+    }
   }
   act('menu', () => openMenu());
   if (session.mode !== 'campaign' && session.mode !== 'tutorial') act('modes', () => openModes());
@@ -1050,7 +1096,7 @@ function showResult(): void {
     return;
   }
   show('result', true);
-  (actions.firstElementChild as HTMLElement | null)?.focus();
+  actions.querySelector<HTMLElement>('.btn:not(:disabled)')?.focus();
 }
 
 // ---- Fair Bake -----------------------------------------------------------------------------
@@ -1065,6 +1111,7 @@ function buildFair(): void {
   if (session.mode !== 'campaign') {
     const checked =
       session.mode === 'daily' ||
+      session.mode === 'endless' ||
       session.mode === 'recipe' ||
       (session.mode === 'rescue' && MODES.rescue.some((r) => r.id === level.id));
     rowsList($('fair-rows'), [
@@ -1145,11 +1192,15 @@ function startLevel(id: string): void {
   showStory(session, session.pendingDialogue('before'), () => undefined);
 }
 
-function startMode(level: LevelDefinition, mode: ModeId): void {
+function leaveForMode(): void {
   show('modes', false);
   show('result', false);
   closeCoach();
   tools.cancel();
+}
+
+function startMode(level: LevelDefinition, mode: PuzzleMode): void {
+  leaveForMode();
   session.startPuzzle(level, mode);
 }
 
@@ -1179,7 +1230,6 @@ session.subscribe((e) => {
     pendingEffects = null;
     scene.refresh(effects);
   }
-  prefetchTeach(session.state);
 });
 
 $('btn-menu').addEventListener('click', openMenu);
@@ -1203,11 +1253,12 @@ $('menu-bakery').addEventListener('click', () => {
 const modeHandlers = {
   start: startMode,
   startEndless: (seed: string) => {
-    show('modes', false);
-    show('result', false);
-    closeCoach();
-    tools.cancel();
+    leaveForMode();
     session.startEndless(seed);
+  },
+  resumeEndless: () => {
+    leaveForMode();
+    session.resumeEndless();
   },
   close: () => show('modes', false),
 };
@@ -1272,9 +1323,8 @@ window.addEventListener('keydown', (ev) => {
     }
     if (!coach().hidden) closeCoach();
   }
-  if (ev.key === 'h' || ev.key === 'H') {
-    if (document.activeElement?.tagName !== 'INPUT') startHint();
-  }
+  const plain = !ev.ctrlKey && !ev.metaKey && !ev.altKey;
+  if ((ev.key === 'h' || ev.key === 'H') && plain && boardHasKeys(ev)) startHint();
 });
 
 applyStrings();
@@ -1294,10 +1344,10 @@ const sas: Record<string, unknown> = {
 if (new URLSearchParams(location.search).has('e2e')) {
   sas.play = (cmd: PlacePlateCommand) => scene.playCommand(cmd);
   sas.debugStart = (patch: Partial<GameState>) => session.debugStart(patch);
+  sas.point = (target: { cell: number } | { slot: number }) => scene.pagePoint(target);
 }
 (window as unknown as { __sas: unknown }).__sas = sas;
 updateHud(null);
-prefetchTeach(session.state);
 // A fresh profile is shown the lesson list once. Tests start with ?e2e=1 and skip it.
 if (
   !new URLSearchParams(location.search).has('e2e') &&
@@ -1309,3 +1359,10 @@ if (
 }
 if (session.state.moveNumber === 0)
   showStory(session, session.pendingDialogue('before'), () => undefined);
+
+// Stores the game for offline play. The development server has no service worker.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => undefined);
+  });
+}

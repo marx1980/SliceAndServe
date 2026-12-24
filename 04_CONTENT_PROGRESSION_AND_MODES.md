@@ -58,7 +58,7 @@ Authored deterministic levels, orders, bakery restoration, recipes, and a real e
 Same deterministic puzzle for all players, drawn from a pre-verified pool shipped in a manifest (the date selects the entry), so solvability is guaranteed offline. No paid tools. Score by moves, chains, and peak occupancy. Missed puzzles remain available for a reasonable period.
 
 ### Endless Service
-Generated puzzles are not solver-guaranteed and are labelled as such. Continue until full, with gradually increasing flavour and order complexity. Show the seed and generation rules.
+Generated puzzles, each solver-checked before it is shown. Continue until full, with gradually increasing flavour and order complexity. Show the seed and generation rules.
 
 ### Rush Hour
 Optional timed mode. Never impose time pressure on the main campaign.
