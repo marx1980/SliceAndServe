@@ -7,8 +7,9 @@ import {
   pickDestination,
   previewMove,
 } from '../../game/rules/engine';
+import { applyAny } from '../../game/rules/apply';
 import { stateFromPlates } from '../../game/generation/expand';
-import type { GameState } from '../../game/model/types';
+import { NO_TOOLS, type GameState } from '../../game/model/types';
 
 const slices = (s: GameState, row: number, col: number): readonly number[] | null =>
   s.board[row * s.columns + col]?.slices ?? null;
@@ -155,8 +156,105 @@ describe('completion and chains', () => {
     expect(r.analysis.cakesCompleted).toBe(2);
     expect(r.nextState.board.every((p) => p === null)).toBe(true);
     expect(r.nextState.score).toBe(100 + 200);
-    const depths = r.events.filter((e) => e.type === 'cake-complete').map((e) => e.depth);
-    expect(depths).toEqual([1, 2]);
+    const combos = r.events.filter((e) => e.type === 'cake-complete').map((e) => e.combo);
+    expect(combos).toEqual([1, 2]);
+  });
+});
+
+describe('serving streak', () => {
+  /** Three half cakes far apart, their other halves on the tray and a plate that fits nowhere. */
+  const start = (over: Partial<GameState> = {}): GameState => ({
+    ...stateFromPlates({
+      rows: 3,
+      columns: 3,
+      cells: [
+        { row: 0, column: 0, slices: [0, 0, 0] },
+        { row: 0, column: 2, slices: [1, 1, 1] },
+        { row: 2, column: 1, slices: [2, 2, 2] },
+      ],
+      tray: [
+        [0, 0, 0],
+        [1, 1, 1],
+        [2, 2, 2],
+      ],
+      queue: [
+        [3, 3],
+        [3, 3],
+      ],
+      allowedTools: ['server', 'mitt'],
+    }),
+    ...over,
+  });
+  const serve0 = { slot: 0, row: 1, column: 0 };
+  const serve1 = { slot: 1, row: 1, column: 2 };
+  const serve2 = { slot: 2, row: 2, column: 0 };
+
+  it('counts moves in a row that complete a cake and raises the score of each', () => {
+    let s = start();
+    const seen: number[][] = [];
+    for (const cmd of [serve0, serve1, serve2]) {
+      const r = applyCommand(s, cmd);
+      s = r.nextState;
+      seen.push([s.streak, r.analysis.combo, s.score]);
+    }
+    expect(seen).toEqual([
+      [1, 1, 100],
+      [2, 2, 300],
+      [3, 3, 600],
+    ]);
+  });
+
+  it('starts again after a placement without a cake', () => {
+    const one = applyCommand(start(), serve0).nextState;
+    const missed = applyCommand(one, { slot: 0, row: 0, column: 1 });
+    expect(missed.nextState.streak).toBe(0);
+    expect(missed.analysis.combo).toBe(0);
+    const again = applyCommand(missed.nextState, serve1).nextState;
+    expect([again.streak, again.score]).toEqual([1, 200]);
+  });
+
+  it('is kept by a tool move without a cake and extended by one with a cake', () => {
+    const one = applyCommand(start({ tools: { ...NO_TOOLS, mitt: 2 } }), serve0).nextState;
+    const idle = applyAny(one, { tool: 'mitt', from: 2, to: 5 }).nextState;
+    expect([idle.streak, idle.moveNumber]).toEqual([1, 2]);
+    const next = applyCommand(idle, { slot: 1, row: 1, column: 1 }).nextState;
+    expect(next.streak).toBe(2);
+    // The mitt brings the last half cake next to a plate of its own flavour.
+    const s = stateFromPlates({
+      rows: 1,
+      columns: 4,
+      cells: [
+        { row: 0, column: 0, slices: [0, 0, 0] },
+        { row: 0, column: 3, slices: [0, 0, 0] },
+      ],
+      tray: [[1, 1]],
+      allowedTools: ['mitt'],
+    });
+    const cake = applyAny(
+      { ...s, streak: 2, tools: { ...NO_TOOLS, mitt: 1 } },
+      { tool: 'mitt', from: 3, to: 1 },
+    );
+    expect([cake.nextState.streak, cake.nextState.score]).toEqual([3, 300]);
+  });
+
+  it('adds the chain depth, and any combo earns one extra energy', () => {
+    const s = stateFromPlates({
+      rows: 1,
+      columns: 4,
+      cells: [
+        { row: 0, column: 0, slices: [1] },
+        { row: 0, column: 1, slices: [0, 1, 1, 1, 1, 1] },
+      ],
+      tray: [[0, 0, 0, 0, 0]],
+    });
+    const chained = applyCommand({ ...s, streak: 1 }, { slot: 0, row: 0, column: 2 });
+    expect(chained.analysis.combo).toBe(3);
+    expect(chained.nextState.score).toBe(200 + 300);
+    expect(chained.nextState.streak).toBe(2);
+
+    const one = applyCommand(start(), serve0).nextState;
+    expect(one.energy).toBe(1);
+    expect(applyCommand(one, serve1).nextState.energy).toBe(3);
   });
 });
 

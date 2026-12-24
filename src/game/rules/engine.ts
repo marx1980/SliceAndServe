@@ -262,13 +262,13 @@ export function applyCommand(state: GameState, cmd: PlacePlateCommand): EngineRe
     }
   }
 
-  return settle(state, board, tray, queueIndex, placedCell, events, 1);
+  return settle(state, board, tray, queueIndex, placedCell, events);
 }
 
 /**
  * Resolves a changed board: rounds of transfers and completions, orders, energy and status.
- * `activeStart` is the cell of the plate that triggered resolution; `moveCost` is how much the
- * move counter advances (tools that act on the board cost one, others none).
+ * `activeStart` is the cell of the plate that triggered resolution. Every call costs one move. With
+ * `tool` set, a move without a cake leaves the serving streak as it was.
  */
 export function settle(
   state: GameState,
@@ -277,7 +277,7 @@ export function settle(
   queueIndex: number,
   activeStart: number,
   events: GameEvent[],
-  moveCost: number,
+  tool = false,
 ): EngineResult {
   // Resolution rounds. Round 1 examines the active plate; each later round examines only plates
   // that changed in the previous round. A round with completions counts toward chain depth.
@@ -338,7 +338,7 @@ export function settle(
       events.push({
         type: 'cake-complete',
         wave: round,
-        depth: chainDepth,
+        combo: state.streak + chainDepth,
         plateId: p.id,
         flavor,
         cell: i,
@@ -353,7 +353,9 @@ export function settle(
     if (changed.size === 0) break;
     hot = changed;
   }
-  if (chainDepth > 0) events.push({ type: 'chain', depth: chainDepth });
+  const idleStreak = tool ? state.streak : 0;
+  const streak = cakes > 0 ? state.streak + 1 : idleStreak;
+  const combo = cakes > 0 ? state.streak + chainDepth : 0;
 
   // Orders.
   const prevMaxChain = state.orders.reduce((m, spec, i) => {
@@ -382,14 +384,13 @@ export function settle(
   if (status !== 'playing') events.push({ type: 'status', status });
 
   let scoreGain = 0;
-  // Each cake scores 100 times its chain depth.
-  for (const e of events) if (e.type === 'cake-complete') scoreGain += 100 * e.depth;
+  for (const e of events) if (e.type === 'cake-complete') scoreGain += 100 * e.combo;
 
   // Sugar energy: only on levels that allow tools.
   let energy = state.energy;
   let grants = state.grants;
   if (state.allowedTools.length > 0) {
-    energy += cakes + (chainDepth >= 2 ? 1 : 0) + 2 * ordersCompleted;
+    energy += cakes + (combo >= 2 ? 1 : 0) + 2 * ordersCompleted;
     grants += Math.floor(energy / ENERGY_PER_TOOL);
     energy %= ENERGY_PER_TOOL;
   }
@@ -404,13 +405,15 @@ export function settle(
     orderProgress,
     completedCakes,
     score: state.score + scoreGain,
-    moveNumber: state.moveNumber + moveCost,
+    streak,
+    moveNumber: state.moveNumber + 1,
     status,
   };
 
   const analysis: MoveAnalysis = {
     cakesCompleted: cakes,
     chainDepth,
+    combo,
     transfers,
     spacesFreed: cleared,
     emptyCellsAfter: empty,

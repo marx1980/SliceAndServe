@@ -45,8 +45,13 @@ Build the candidate pair list, then apply the first applicable transfer and rest
 ### Completion
 After a round's transfers are stable, every plate holding exactly `cakeSize` slices of one flavour is a completed cake. All are removed simultaneously. Cells become empty. The active plate designation ends after round 1.
 
-## Chain depth and labels
-Chain depth is the number of rounds in one move that completed at least one cake. Labels are data-driven (`ruleset.chainLabels`) and keyed on chain depth, not cake count.
+## Combo: serving streak and chain
+- **Serving streak** (`streak`): how many moves in a row, up to now, completed at least one cake. A placement without a cake sets it to 0. A tool move without a cake leaves it as it was, and a tool move with a cake extends it.
+- **Chain depth**: the number of rounds in one move that completed at least one cake.
+- **Combo** of a cake: the streak before the move plus the chain depth at which the cake was completed. The first cake after a miss has combo 1.
+- **Score**: each cake scores 100 times its combo.
+
+A move's combo is the highest combo of its cakes. Labels are data-driven (`src/content/comboLabels.ts`) and keyed on the combo, not on the cake count.
 
 ## Orders
 Orders are cumulative per level and mandatory unless marked optional.
@@ -77,7 +82,7 @@ A preview clones the state and runs the real engine. It returns the same events 
 
 ## Earned tools (Phase 5)
 Levels list `allowedTools`; with none, no energy is earned. Tools are never needed to win: the solver, receipts and agents ignore them.
-- **Sugar energy** accrues after resolution: +1 per completed cake, +1 bonus when the move's chain depth is 2 or more, +2 per order completed by the move. Every 6 energy becomes one **grant**; the player spends a grant by choosing any allowed tool (`grant` command, no move cost).
+- **Sugar energy** accrues after resolution: +1 per completed cake, +1 bonus when the move's combo is 2 or more, +2 per order completed by the move. Every 6 energy becomes one **grant**; the player spends a grant by choosing any allowed tool (`grant` command, no move cost).
 - **Cake server** (`server`): move one named-flavour slice from a plate to an orthogonally adjacent plate with fewer than `cakeSize` slices. Counts as a move; resolution starts at the destination.
 - **Oven mitt** (`mitt`): move a plate to any empty playable cell. Counts as a move; resolution starts at the new cell.
 - **Tasting spoon** (`spoon`): reveals the next three incoming plates (`revealed`). No move cost.

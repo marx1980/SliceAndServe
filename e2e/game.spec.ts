@@ -452,6 +452,22 @@ test('tutorial: only the scripted move is accepted, then the lesson completes', 
   await expect(page.locator('#result-actions')).toContainText('Next');
 });
 
+test('tutorial: the streak lesson raises the streak and the score with every cake', async ({
+  page,
+}) => {
+  await openLesson(page, 'streak');
+  await expect(page.locator('#v-streak')).toHaveText('Streak 0');
+  await playCmd(page, 0, 1, 0);
+  await expect(page.locator('#v-streak')).toHaveText('Streak 1');
+  await expect(page.locator('#v-score')).toHaveText('Score 100');
+  await playCmd(page, 1, 1, 2);
+  await expect(page.locator('#v-streak')).toHaveText('Streak 2');
+  await expect(page.locator('#v-score')).toHaveText('Score 300');
+  await playCmd(page, 2, 2, 0);
+  await expect(page.locator('#v-score')).toHaveText('Score 600');
+  await expect(page.locator('#result')).toBeVisible();
+});
+
 test('tutorial: undo lesson needs the undo before the last move', async ({ page }) => {
   await openLesson(page, 'undo');
   await playCmd(page, 0, 0, 0);
@@ -490,6 +506,24 @@ test('tutorial: the lesson list marks finished lessons and stays within the widt
     return panel.scrollWidth - panel.clientWidth;
   });
   expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test('the header values keep their lines while the streak and the score grow', async ({ page }) => {
+  // Level 1 has a streak goal, so the streak shows once, inside the goal.
+  await expect(page.locator('#v-goal')).toHaveText('★ Streak 0/2');
+  await expect(page.locator('#v-streak')).toBeEmpty();
+  await openLevel(page, 2);
+  await expect(page.locator('#v-streak')).toHaveText('Streak 0');
+  const box = () =>
+    page.locator('#hud-values').evaluate((e) => ({
+      height: e.getBoundingClientRect().height,
+      overflow: e.scrollWidth - e.clientWidth,
+    }));
+  const before = await box();
+  expect(before.overflow).toBeLessThanOrEqual(0);
+  await debugStart(page, { streak: 12, score: 12300, moveNumber: 45 });
+  await expect(page.locator('#v-streak')).toHaveText('Streak 12');
+  expect(await box()).toEqual(before);
 });
 
 test('header counts the plates left, down to a loss without plates', async ({ page }) => {

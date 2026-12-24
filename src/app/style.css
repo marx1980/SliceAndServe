@@ -62,8 +62,20 @@ body {
   font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
 }
+#hud-values > div {
+  display: contents;
+}
 #hud-values span:empty {
   display: none;
+}
+/* Two lines from the start on narrow screens, so a longer score never moves the board. */
+@media (max-width: 379px) {
+  #hud-values:has(div:last-child > span:not(:empty) ~ span:not(:empty)) > div {
+    display: flex;
+    flex-basis: 100%;
+    justify-content: space-between;
+    gap: 8px;
+  }
 }
 #orders {
   display: flex;

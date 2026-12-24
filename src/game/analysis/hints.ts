@@ -15,6 +15,8 @@ export interface MoveEval {
   lineLength: number | null;
   cakes: number;
   chainDepth: number;
+  /** Moves in a row with a cake, this one included. */
+  streak: number;
   transfers: number;
   spacesFreed: number;
   emptyAfter: number;
@@ -66,6 +68,7 @@ function describeMove(
     lineLength,
     cakes: r.analysis.cakesCompleted,
     chainDepth: r.analysis.chainDepth,
+    streak: r.nextState.streak,
     transfers: r.analysis.transfers,
     spacesFreed: r.analysis.spacesFreed,
     emptyAfter: r.analysis.emptyCellsAfter,
@@ -209,6 +212,7 @@ export function explainMove(state: GameState, move: MoveEval, hints: HintData): 
   const before = boardMetrics(state);
   const rows: ExplainRow[] = [];
   rows.push({ key: 'cakes', value: String(move.cakes) });
+  if (move.streak > 1) rows.push({ key: 'streak', value: String(move.streak) });
   if (move.chainDepth > 1) rows.push({ key: 'chain', value: String(move.chainDepth) });
   rows.push({ key: 'emptyCells', value: `${before.emptyCells} → ${move.emptyAfter}` });
   rows.push({
@@ -258,7 +262,7 @@ export function compareMoves(
     { key: 'route', chosen: f(chosen?.lineLength), best: f(best?.lineLength) },
     { key: 'verdict', chosen: verdict(chosen), best: verdict(best) },
     { key: 'cakes', chosen: f(chosen?.cakes), best: f(best?.cakes) },
-    { key: 'chain', chosen: f(chosen?.chainDepth), best: f(best?.chainDepth) },
+    { key: 'streak', chosen: f(chosen?.streak), best: f(best?.streak) },
     { key: 'emptyCells', chosen: f(chosen?.emptyAfter), best: f(best?.emptyAfter) },
     {
       key: 'fragmentation',

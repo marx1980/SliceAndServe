@@ -32,6 +32,7 @@ describe('tutorial lessons run on the real rules', () => {
         }
         expect(state.status).toBe('won');
         if (lesson.id === 'chain') expect(maxChain).toBe(2);
+        if (lesson.id === 'streak') expect(state.streak).toBe(3);
       });
     }
   }
