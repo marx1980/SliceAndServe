@@ -5,22 +5,10 @@ The order follows the review of the build on 2026-12-23: the core game settles f
 
 ## NEXT
 
-### 12. Rebalance
+### 13. First minutes and feel
 Status: NEXT
 Goal:
-Make running out of space the threat, and make later levels harder than earlier ones.
-- Rebuild L04 to L30 around 12 to 16 cells with more supply than the order needs. In trials 14 cells and 5 flavours gave the ordinary agent 84% wins, with every loss from a full board.
-- Make a serving streak (cakes on back-to-back moves) the main combo. Chains stay a rare bonus.
-- Give the third hat goals that a win can miss. Reject a goal that more than 60% of ordinary wins earn.
-- Add two checks to `simulate:check`: the cause of losses, and the gap between a one-move and a two-move player.
-
-Done when: most losses come from a full board, and L30 is measurably harder than L11.
-
----
-
-## QUEUED
-
-### 13. First minutes and feel
+A new player is playing within one tap, and a finished cake feels like one.
 - A new player starts on the first lesson board, not on a story over a list.
 - A finished cake is seen: slices travel, the cake forms, holds, then flies to its order.
 - The win dialog shows the recipe stamp and any bakery area just earned.
@@ -30,6 +18,10 @@ Done when: most losses come from a full board, and L30 is measurably harder than
 - A hint leaves the board larger on short phone screens.
 
 Done when: a new player's first tap is a game move.
+
+---
+
+## QUEUED
 
 ### 14. Playtest
 Five people play L01 to L10 without help.
@@ -64,7 +56,7 @@ Weekly goals, Rush Hour, Puzzle of the Week.
 - Timeline tree with branches and bookmarks, solver-backed hint ladder, Teach Me, failure analysis with retry from the closing move, Fair Bake receipts, worker-based analysis.
 
 ### 4. Phase 4: balancing (DONE)
-- Twelve agents (Random, Completion, Space, GreedyMerge, Order, Combo, Safety, Collector, Impatient, HumanError, Lookahead, Solver), parallel simulation CLI (JSON/CSV), balance bands with `--check`, difficulty report in `reports/`.
+- Fourteen agents (OneMove and TwoMove came with the rebalance; Random, Completion, Space, GreedyMerge, Order, Combo, Safety, Collector, Impatient, HumanError, Lookahead, Solver), parallel simulation CLI (JSON/CSV), balance bands with `--check`, difficulty report in `reports/`.
 - Iterative-deepening shortest-line solver; receipts store a replayable shortest line and whether it is proven minimal.
 - L01-L05 retuned: random wins about 91%, 93%, 83% on L01-L03; human-error agent 95% and 89-91% on L04-L05; solver wins all in both tray models.
 - CI workflow runs typecheck, lint, format, unit tests, build, simulation check and e2e.
@@ -78,7 +70,7 @@ Weekly goals, Rush Hour, Puzzle of the Week.
 
 ### 10. Phase 6: modes (DONE)
 - Mode screen (Menu > Modes) with Daily Bake, Endless Service, Zen Kitchen, Rescue Kitchen, Recipe Challenges and Pass-the-Cake. Everything runs offline.
-- Daily Bake: pool of 42 pre-verified puzzles (three tiers) in `src/content/modes.json`; the local date picks the entry, the last seven days stay playable; results record moves, best chain, peak plates, score.
+- Daily Bake: pool of 42 pre-verified puzzles (three tiers) in `src/content/modes.json`; the local date picks the entry, the last seven days stay playable; results record moves, best streak, peak plates, score.
 - Endless Service: generated stages (more flavours, cakes and plates as stages rise), seed and rules shown in Fair Bake.
 - Zen Kitchen: selectable goal, amount and flavour count; no score, no hats; a stuck board only offers undo and restart.
 - Rescue Kitchen: 10 near-full boards; a failed timeline converts to a Rescue puzzle (latest solver-confirmed position); share codes (`SSR1:`) import and export with validation and a solver check.
@@ -92,7 +84,7 @@ Weekly goals, Rush Hour, Puzzle of the Week.
 - Shortest-line search gained an admissible lower bound (`movesLowerBound`). It proves more small levels (L01 and L03 both tray models) but not the bigger ones: a full proof run was not feasible, so most receipts still say "?".
 - Pass-the-Cake has a third tools option, Separate: each earned tool belongs to the player whose move earned it (derived from the timeline; energy stays shared).
 - Rescue conversion has a browser test.
-- Tutorials (Menu > Tutorials): six lessons (Serve a cake, Orders, Chain, Undo, Hint, Tools) on the real rules engine. Only the scripted move is accepted, the target cell is ringed, one imperative label per step. Every lesson's script is replayed by a unit test in both tray models. A fresh profile sees the lesson list once.
+- Tutorials (Menu > Tutorials): lessons (Serve a cake, Orders, Chain, Undo, Hint, Tools; Streak came with the rebalance) on the real rules engine. Only the scripted move is accepted, the target cell is ringed, one imperative label per step. Every lesson's script is replayed by a unit test in both tray models. A fresh profile sees the lesson list once.
 
 ### 11. Fix pass (DONE)
 Nine faults found in the review of 2026-12-23:
@@ -106,6 +98,15 @@ Nine faults found in the review of 2026-12-23:
 - The board is drawn at the density of the screen.
 - A service worker stores the game, so it opens without a network.
 
+### 12. Rebalance (DONE)
+- L04 to L30 are new boards of 12 to 16 cells in 16 shapes, with at least twice the cakes the order needs. A full board now causes 96% of the ordinary agent's losses (11% before). L01 to L03 got new starting plates so that their third hat can be missed.
+- The ordinary agent wins 92% on L04 to L10, 83% on L11 to L20 and 77% on L21 to L30; L11 is at 84% and L30 at 71%. The relief levels L12 and L27 stay near 92%.
+- Planning pays: the best-single-move agent wins 84% on L11 to L30, the two-move agent 99.5%.
+- The serving streak is the main combo: it sets score, energy and the label on the board, the header shows it, and lesson Streak teaches it. A chain in the same move adds to it.
+- Third hats ask for a streak, a score or free spaces. Between 12% and 55% of ordinary wins earn one; the old goals for chains and for not using tools are gone.
+- `simulate:check` also tests the cause of losses, the share of wins that earn the third hat, the gap between the one-move and the two-move agent, and that L30 is harder than L11.
+- Not touched: in Daily Bake and Recipe Challenges every loss of the ordinary agent still comes from too few plates.
+
 ---
 
 ## Decisions / Important Context
@@ -114,13 +115,15 @@ Nine faults found in the review of 2026-12-23:
 - Level supply is generated from a seed with zero leftover slices; levels carry slack by making more cakes than the order needs.
 - Move targets are the larger per-mode best known line plus 3, and a test requires them to be reachable; most known lines are upper bounds (marked `?` in the report), not proven minimums.
 - Tools and energy are per level and do not carry over. Bakery restoration is cosmetic and gates nothing.
-- The campaign has no chain-depth orders: the ordinary agent rarely plans chains, so chain depth appears as mastery goals instead.
-- Level data: L01-L05 in `src/content/levels/index.ts`, L06-L30 in `campaign.json`; mastery in `mastery.json`; move targets in `targets.json`. After editing a level run `npm run verify-levels -- --write`, `npm run mastery` and `npm run set-targets`.
+- The campaign has no chain orders and no chain goals: a chain is possible on fewer than 1 in 300 turns, because a board is stable before each move. Chains only add to the combo.
+- Level data: L01-L03 in `src/content/levels/index.ts`, L04-L30 in `campaign.json` (written by `npm run tune-levels` from `scripts/level-specs.ts`); mastery in `mastery.json`; move targets in `targets.json`. After editing a level run `npm run verify-levels -- --write`, `npm run mastery` and `npm run set-targets`.
 - Hints and analysis use bounded solver searches; the badge says Heuristic or Best known when a search is not conclusive.
 - Receipts (`src/content/receipts.json`) carry a level hash; editing a level without re-running `verify-levels -- --write` marks it outdated and fails a unit test.
 - Restart keeps the timeline unless the tray setting changed.
 - Balance bands are targets: the check fails only when the 95% interval misses the band. For L01-L03 the ordinary agent only has a floor (85%) because random above 80% implies near-certain wins for stronger agents.
 - Receipt hashes ignore title and move target; changing rules, board, seed or orders marks receipts outdated.
+- Balance checks measure play, not only wins: from L04 most losses must come from a full board, at most 60% of ordinary wins may earn the third hat, and on L11 to L30 the two-move player must beat the one-move player by at least 15 points.
+- Boards of 12 to 16 cells are much tighter in batch mode than in slot mode. The tuner accepts a level only when each tray model is within 5.5 points of the target.
 - Playwright cannot download its browser in the cloud workspace; use `PW_CHROME`.
 - Live at https://marx1980.github.io/SliceAndServe/. Every push to main deploys (`.github/workflows/pages.yml`).
 - `sw.js` is written by the build (`vite.config.ts`, template in `scripts/service-worker.js`). A new release takes over once all open tabs of the old one are closed; until then a page opened online already loads the new files.

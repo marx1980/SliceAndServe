@@ -23,7 +23,7 @@ const EACH_TOLERANCE = 0.055;
 /** From here down a level must also punish a player who only looks for the best single move. */
 const PLANNING_TARGET = 0.86;
 /** How much more often that player may win than the target. */
-const ONE_MOVE_MARGIN = 0.045;
+const ONE_MOVE_MARGIN = 0.06;
 const RUNS = 400;
 const CHUNK = 50;
 /** Most steps from the authored order size (or starting plates) in either direction. */

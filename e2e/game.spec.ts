@@ -701,15 +701,18 @@ for (const language of ['EN', 'HR']) {
     // A win with all three hats.
     await page.locator('#result-actions button').last().click();
     await page.locator('#level-grid .level-btn').nth(5).click();
-    const { board } = await state(page);
+    const { board, playable, columns } = await state(page);
+    // The hats are counted by replaying the move on the level itself, so it needs a free cell there.
+    const free = playable.map((p, i) => p && !board[i]);
+    const cell = free.findIndex((f, i) => f && free[i - 1] && i % columns > 0);
     await debugStart(page, {
-      board: board.map((_, i) => (i === 0 ? { id: 'a', slices: [0, 0, 0] } : null)),
+      board: board.map((_, i) => (i === cell - 1 ? { id: 'a', slices: [0, 0, 0] } : null)),
       tray: [{ id: 'b', slices: [0, 0, 0] }, null, null],
       orders: [{ kind: 'complete-any', count: 1 }],
       orderProgress: [{ value: 0, target: 1, complete: false }],
       score: 9900,
     });
-    await playCmd(page, 0, 0, 1);
+    await playCmd(page, 0, Math.floor(cell / columns), cell % columns);
     await expect(page.locator('#result-hats')).toBeVisible();
     await expect(page.locator('#result-values')).toContainText('10000');
     expect(await layoutFaults(page)).toEqual([]);
@@ -718,7 +721,8 @@ for (const language of ['EN', 'HR']) {
 
 test('level cells stay at least 44 px on a short phone screen', async ({ page, viewport }) => {
   await page.setViewportSize({ width: viewport!.width, height: 560 });
-  for (const number of [1, 11, 21, 30]) {
+  // The tallest boards and the levels with the most orders.
+  for (const number of [1, 6, 7, 16, 21, 25, 28, 30]) {
     await openLevel(page, number);
     const { size } = await point(page, { cell: 0 });
     expect(size, `level ${number}`).toBeGreaterThanOrEqual(44);

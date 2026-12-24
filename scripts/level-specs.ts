@@ -270,7 +270,8 @@ export const SPECS: LevelSpec[] = [
   {
     id: 'L28',
     title: 'Critics Panel',
-    mask: DIAMOND,
+    // Five orders take three rows on a phone, so this board has four rows at most.
+    mask: HEART,
     flavors: 5,
     orders: [flavor(S, 1), flavor(C, 1), flavor(Lm, 1), flavor(P, 1), flavor(B, 1)],
     tools: ALL,

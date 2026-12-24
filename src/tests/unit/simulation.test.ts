@@ -74,7 +74,9 @@ describe('simulation', () => {
   });
 
   it('shortestLine returns a replayable winning line', () => {
-    const s = createInitialState(level, { trayMode: 'slot' });
+    // A fixed board that the search proves quickly, so a retuned level 1 cannot slow the test.
+    const board = { ...level, generation: { ...level.generation, seed: 'L01-a' } };
+    const s = createInitialState(board, { trayMode: 'slot' });
     const r = shortestLine(s);
     expect(r.proven).toBe(true);
     let t = s;
