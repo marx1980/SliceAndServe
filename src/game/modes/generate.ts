@@ -1,5 +1,6 @@
+import { solve } from '../analysis/solver';
 import { createInitialState } from '../generation/expand';
-import type { FlavorId, LevelDefinition, OrderDefinition, ToolId } from '../model/types';
+import type { FlavorId, LevelDefinition, OrderDefinition, ToolId, TrayMode } from '../model/types';
 
 export const FLAVOR_ORDER: readonly FlavorId[] = [
   'strawberry',
@@ -68,23 +69,39 @@ export function buildWithRetry(spec: GenSpec, attempts = 24): LevelDefinition | 
 
 export interface EndlessRules {
   flavors: number;
+  /** Cakes the order asks for. */
+  order: number;
+  /** Cakes the supply can make. Always more than the order needs. */
   cakes: number;
   startingPlates: number;
   maxFlavorsPerPlate: number;
 }
 
-/** Generation rules for a stage. They grow slowly and are shown to the player. */
+/**
+ * Generation rules for a stage. They grow slowly and are shown to the player. Every flavour can
+ * strand a part-finished cake, so the spare supply grows with the flavour count.
+ */
 export function endlessRules(stage: number): EndlessRules {
   const s = Math.max(1, stage);
   const flavors = Math.min(5, 3 + Math.floor((s - 1) / 3));
+  const order = Math.min(10, 4 + Math.floor((s - 1) / 2));
+  const spare = flavors + (s >= 4 && s < 10 ? 2 : 1);
   return {
     flavors,
-    cakes: flavors * 2 + Math.min(4, Math.floor((s - 1) / 2)),
+    order,
+    cakes: order + spare,
     startingPlates: Math.min(7, 3 + Math.floor(s / 2)),
     maxFlavorsPerPlate: Math.min(3, flavors),
   };
 }
 
+const ENDLESS_ATTEMPTS = 24;
+const TRAY_MODES: readonly TrayMode[] = ['slot', 'batch'];
+
+/**
+ * Builds a stage and checks it: the first seed variant with a winning line in both tray models is
+ * used. The search limits are node counts, so a seed gives the same stage on every device.
+ */
 export function endlessLevel(seed: string, stage: number): LevelDefinition {
   const r = endlessRules(stage);
   const base = Math.floor(r.cakes / r.flavors);
@@ -92,22 +109,25 @@ export function endlessLevel(seed: string, stage: number): LevelDefinition {
     { length: r.flavors },
     (_, i) => base + (i < r.cakes % r.flavors ? 1 : 0),
   );
-  const spec: GenSpec = {
-    id: `E-${seed}-${stage}`,
-    title: `${stage}`,
-    seed: `endless:${seed}:${stage}`,
-    rows: 4,
-    columns: 5,
-    cakes,
-    start: r.startingPlates,
-    minSlices: 2,
-    maxSlices: 4,
-    maxFlavorsPerPlate: r.maxFlavorsPerPlate,
-    orders: [{ kind: 'complete-any', count: r.cakes }],
-  };
-  const level = buildWithRetry(spec);
-  if (!level) throw new Error(`Could not generate endless stage ${stage}`);
-  return level;
+  for (let k = 0; k < ENDLESS_ATTEMPTS; k++) {
+    const level = buildWithRetry({
+      id: `E-${seed}-${stage}`,
+      title: `${stage}`,
+      seed: `endless:${seed}:${stage}${k === 0 ? '' : `#${k}`}`,
+      rows: 4,
+      columns: 5,
+      cakes,
+      start: r.startingPlates,
+      minSlices: 2,
+      maxSlices: 4,
+      maxFlavorsPerPlate: r.maxFlavorsPerPlate,
+      orders: [{ kind: 'complete-any', count: r.order }],
+    });
+    if (!level) continue;
+    if (TRAY_MODES.every((trayMode) => solve(createInitialState(level, { trayMode }), 0).solved))
+      return level;
+  }
+  throw new Error(`Could not generate endless stage ${stage}`);
 }
 
 // ---- Zen Kitchen -----------------------------------------------------------------------------
@@ -154,6 +174,18 @@ export function zenLevel(cfg: ZenConfig): LevelDefinition {
   return level;
 }
 
+/** Rebuilds a Zen puzzle from its id, or null for an id this generator never made. */
+export function zenFromId(id: string): LevelDefinition | null {
+  const m = /^Z-(any|distinct|flavor)-([246])-([345])-(.+)$/.exec(id);
+  if (!m) return null;
+  return zenLevel({
+    goal: m[1] as ZenGoal,
+    amount: Number(m[2]) as ZenConfig['amount'],
+    flavors: Number(m[3]) as ZenConfig['flavors'],
+    seed: m[4] as string,
+  });
+}
+
 // ---- Pass-the-Cake ---------------------------------------------------------------------------
 
 export type PassTools = 'off' | 'shared' | 'separate';
@@ -175,4 +207,11 @@ export function passLevel(seed: string, tools: PassTools): LevelDefinition {
   });
   if (!level) throw new Error('Could not generate shared puzzle');
   return level;
+}
+
+/** Rebuilds a Pass-the-Cake puzzle from its id, or null for an id this generator never made. */
+export function passFromId(id: string): LevelDefinition | null {
+  const m = /^P-(.+)-([nts])$/.exec(id);
+  if (!m) return null;
+  return passLevel(m[1] as string, m[2] === 'n' ? 'off' : m[2] === 't' ? 'shared' : 'separate');
 }

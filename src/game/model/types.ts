@@ -156,6 +156,8 @@ export interface FixedLayout {
 
 export type ModeId =
   'campaign' | 'daily' | 'endless' | 'zen' | 'rescue' | 'recipe' | 'pass' | 'tutorial';
+/** Modes with puzzles of their own, chosen on the mode screen. */
+export type PuzzleMode = Exclude<ModeId, 'campaign' | 'tutorial'>;
 
 export interface LevelDefinition {
   readonly schemaVersion: 1;

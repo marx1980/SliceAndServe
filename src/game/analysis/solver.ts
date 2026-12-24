@@ -1,5 +1,6 @@
 import { applyCommand, legalMoves, stateKey } from '../rules/engine';
 import type { GameState, PlacePlateCommand } from '../model/types';
+import { boardMetrics } from './metrics';
 
 export interface SolveResult {
   solved: boolean;
@@ -67,6 +68,96 @@ export function findSolution(state: GameState, nodeBudget = 200_000): SolveResul
 
   const solved = dfs(state);
   return { solved, complete: !budgetHit, moves: solved ? path.slice() : [], nodes };
+}
+
+/** Same-flavour groups squared: a plate of five scores far more than five plates of one. */
+function concentration(state: GameState): number {
+  let total = 0;
+  for (const p of state.board) {
+    if (!p) continue;
+    // Slices are sorted, so equal flavours are neighbours.
+    let run = 0;
+    for (let i = 0; i < p.slices.length; i++) {
+      run++;
+      if (p.slices[i] !== p.slices[i + 1]) {
+        total += run * run;
+        run = 0;
+      }
+    }
+  }
+  return total;
+}
+
+/** How promising a position looks. Only used to order and prune the search. */
+export function searchScore(state: GameState): number {
+  const m = boardMetrics(state);
+  const served = state.orderProgress.reduce((n, o) => n + o.value, 0);
+  return served * 60 + m.emptyCells * 6 - m.fragmentation * 8 + concentration(state) * 0.6;
+}
+
+interface BeamNode {
+  state: GameState;
+  score: number;
+  parent: BeamNode | null;
+  cmd: PlacePlateCommand | null;
+}
+
+/**
+ * Turn-by-turn search that keeps only the `width` most promising positions after each turn. It finds
+ * short winning lines quickly. `complete` is true when nothing was dropped, so an unsolved result is
+ * then a proof. `nodes` counts expanded positions.
+ */
+export function beamSearch(state: GameState, width: number): SolveResult {
+  if (state.status !== 'playing')
+    return { solved: state.status === 'won', complete: true, moves: [], nodes: 0 };
+  let layer: BeamNode[] = [{ state, score: 0, parent: null, cmd: null }];
+  let nodes = 0;
+  let complete = true;
+  // Every placement uses up a plate, so a position can only repeat within the same turn.
+  while (layer.length > 0) {
+    const next: BeamNode[] = [];
+    const seen = new Set<string>();
+    for (const node of layer) {
+      nodes++;
+      for (const cmd of legalMoves(node.state)) {
+        const child = applyCommand(node.state, cmd).nextState;
+        if (child.status === 'won') {
+          const moves = [cmd];
+          for (let n: BeamNode | null = node; n?.cmd; n = n.parent) moves.unshift(n.cmd);
+          return { solved: true, complete: true, moves, nodes };
+        }
+        if (child.status === 'lost') continue;
+        const key = stateKey(child);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        next.push({ state: child, score: searchScore(child), parent: node, cmd });
+      }
+    }
+    next.sort((a, b) => b.score - a.score);
+    if (next.length > width) complete = false;
+    layer = next.slice(0, width);
+  }
+  return { solved: false, complete, moves: [], nodes };
+}
+
+/** Beam widths tried in turn: the narrow ones answer most positions in a few milliseconds. */
+const BEAM_WIDTHS = [4, 12, 40] as const;
+
+/**
+ * Fast answer for the interface: widening beam searches, then a bounded depth-first search that can
+ * still prove a dead position. All limits are node counts, so a position gives the same answer on
+ * every device.
+ */
+export function solve(state: GameState, proofBudget = 4_000): SolveResult {
+  let nodes = 0;
+  for (const width of BEAM_WIDTHS) {
+    const r = beamSearch(state, width);
+    nodes += r.nodes;
+    if (r.solved || r.complete) return { ...r, nodes };
+  }
+  if (proofBudget <= 0) return { solved: false, complete: false, moves: [], nodes };
+  const r = findSolution(state, proofBudget);
+  return { ...r, nodes: nodes + r.nodes };
 }
 
 export interface Analysis {

@@ -18,15 +18,7 @@
     <div id="app">
       <header id="hud">
         <button id="btn-menu" class="btn" type="button"></button>
-        <div id="hud-info">
-          <div id="level-title"></div>
-          <div id="hud-values">
-            <span id="v-moves"></span>
-            <span id="v-target"></span>
-            <span id="v-score"></span>
-            <span id="v-goal"></span>
-          </div>
-        </div>
+        <div id="level-title"></div>
         <button id="btn-timeline" class="btn icon" type="button">
           <svg
             viewBox="0 0 24 24"
@@ -60,6 +52,12 @@
           </svg>
         </button>
       </header>
+      <div id="hud-values">
+        <span id="v-moves"></span>
+        <span id="v-plates"></span>
+        <span id="v-score"></span>
+        <span id="v-goal"></span>
+      </div>
       <ul id="orders"></ul>
       <div id="queue" hidden></div>
       <main id="stage" tabindex="0"></main>
@@ -183,7 +181,8 @@
       <section id="result" class="overlay" hidden role="dialog" aria-modal="true">
         <div class="panel">
           <h2 id="result-title"></h2>
-          <div id="result-values"></div>
+          <div id="result-hats" class="hats-big" hidden></div>
+          <dl id="result-values" class="rows"></dl>
           <dl id="result-analysis" class="rows"></dl>
           <div id="result-actions"></div>
         </div>

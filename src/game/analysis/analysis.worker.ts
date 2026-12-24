@@ -1,22 +1,14 @@
-import { computeHints } from './hints';
-import { analyzeFailure } from './failure';
-import type { AnalysisRequest, AnalysisResponse } from './client';
+import type { AnalysisMessage, AnalysisRequest } from './client';
+import { runAnalysis } from './run';
 
 // Heavy solver work runs here so the UI thread never blocks.
 const ctx = self as unknown as {
   onmessage: ((e: MessageEvent<AnalysisRequest>) => void) | null;
-  postMessage(message: AnalysisResponse): void;
+  postMessage(message: AnalysisMessage): void;
 };
 
 ctx.onmessage = (e) => {
-  const req = e.data;
-  if (req.type === 'hints') {
-    ctx.postMessage({ id: req.id, type: 'hints', result: computeHints(req.state) });
-  } else {
-    ctx.postMessage({
-      id: req.id,
-      type: 'failure',
-      result: analyzeFailure(req.states, req.moves),
-    });
-  }
+  for (const step of runAnalysis(e.data)) ctx.postMessage({ id: e.data.id, ...step });
 };
+
+ctx.postMessage({ ready: true });

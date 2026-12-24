@@ -13,6 +13,18 @@ export interface FlavorDef {
   glyph: Glyph;
 }
 
+/** Text characters that match the marks drawn on the plates. */
+export const GLYPH_TEXT: Record<Glyph, string> = {
+  circle: '●',
+  square: '■',
+  triangle: '▲',
+  diamond: '◆',
+  star: '★',
+  cross: '✖',
+  ring: '○',
+  bar: '▬',
+};
+
 /** Eight flavours with placeholder colours and patterns; final food art comes later. */
 export const FLAVORS: Record<FlavorId, FlavorDef> = {
   strawberry: {

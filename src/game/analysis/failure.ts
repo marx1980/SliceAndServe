@@ -1,10 +1,9 @@
-import { stateKey } from '../rules/engine';
+import { applyCommand, legalMoves, stateKey } from '../rules/engine';
 import { applyAny, isToolCommand } from '../rules/apply';
-import { applyCommand } from '../rules/engine';
-import type { Command, GameState } from '../model/types';
+import type { Command, GameState, PlacePlateCommand } from '../model/types';
 import { boardMetrics } from './metrics';
-import { evaluateMoves, type MoveEval } from './hints';
-import { findSolution } from './solver';
+import { evaluateMove, type MoveEval } from './hints';
+import { solve } from './solver';
 
 export interface FailureReport {
   /** False when solver budget prevented proving where the route closed; values are then best-known. */
@@ -35,10 +34,46 @@ const EMPTY: FailureReport = {
   alternative: null,
 };
 
+export interface WinBoundary {
+  /** Index of the last position with a solver-confirmed route; null when none has one. */
+  index: number | null;
+  /** False when a position after it could not be proven dead within the budget. */
+  conclusive: boolean;
+  /** The solver's winning line from that position. */
+  line: PlacePlateCommand[];
+}
+
 /**
- * Finds where the winning route closed along a lost line. A position with a route can only be
- * followed by positions with or without one, and once a route is gone it never returns, so a
- * binary search over the line locates the boundary with few solver runs.
+ * Finds the last position of a lost line that can still be won. Once a route is gone it never
+ * returns, so a binary search needs few solver runs. A position the solver cannot decide counts as
+ * having no confirmed route, and marks the result as best known.
+ */
+export function lastWinnable(states: readonly GameState[], proofBudget = 4_000): WinBoundary {
+  const first = states[0];
+  if (!first) return { index: null, conclusive: false, line: [] };
+  const start = solve(first, proofBudget);
+  if (!start.solved) return { index: null, conclusive: start.complete, line: [] };
+  let lo = 0; // known winnable
+  let hi = states.length; // no confirmed route
+  let line = start.moves;
+  let conclusive = true;
+  while (hi - lo > 1) {
+    const mid = Math.floor((lo + hi) / 2);
+    const s = states[mid] as GameState;
+    const r = s.status === 'lost' ? null : solve(s, proofBudget);
+    if (r?.solved) {
+      lo = mid;
+      line = r.moves;
+    } else {
+      hi = mid;
+      if (r && !r.complete) conclusive = false;
+    }
+  }
+  return { index: lo, conclusive, line };
+}
+
+/**
+ * Explains a lost line: where the winning route closed, and what would have kept it open.
  *
  * Tools are never required, so "winning route" means a route that uses no tools. A tool move can
  * restore such a route, so with tools in the line the boundary found is a boundary, not the only one.
@@ -48,40 +83,47 @@ const EMPTY: FailureReport = {
 export function analyzeFailure(
   states: readonly GameState[],
   moves: readonly Command[],
-  budget = 300_000,
+  proofBudget = 4_000,
 ): FailureReport {
   const n = moves.length;
   if (n === 0 || states.length !== n + 1) return EMPTY;
-  const start = findSolution(states[0] as GameState, budget);
-  if (!start.solved) return { ...EMPTY, conclusive: start.complete };
-
-  let lo = 0; // known winnable
-  let hi = n; // the lost position
-  let conclusive = true;
-  while (hi - lo > 1) {
-    const mid = Math.floor((lo + hi) / 2);
-    const r = findSolution(states[mid] as GameState, budget);
-    if (r.solved) lo = mid;
-    else if (r.complete) hi = mid;
+  const found = lastWinnable(states, proofBudget);
+  if (found.index === null) return { ...EMPTY, conclusive: found.conclusive };
+  let index = found.index;
+  let line = found.line;
+  const keyAfter = (s: GameState, cmd: Command): string => stateKey(applyAny(s, cmd).nextState);
+  // If the solver's line starts with the move that was played, the route was still open after it.
+  while (
+    index + 1 < n &&
+    line[0] &&
+    keyAfter(states[index] as GameState, line[0]) === stateKey(states[index + 1] as GameState)
+  ) {
+    index++;
+    line = line.slice(1);
+  }
+  const at = states[index] as GameState;
+  const played = moves[index] as Command;
+  const playedKey = keyAfter(at, played);
+  const playedCakes = isToolCommand(played) ? 0 : applyCommand(at, played).analysis.cakesCompleted;
+  const winning = line[0];
+  const alternative: MoveEval | null = winning
+    ? { ...evaluateMove(at, winning), verdict: 'win', lineLength: line.length }
+    : null;
+  let missedCompletion: MoveEval | null = null;
+  if (playedCakes === 0) {
+    if (alternative && alternative.cakes > 0) missedCompletion = alternative;
     else {
-      conclusive = false;
-      break;
+      for (const cmd of legalMoves(at)) {
+        const r = applyCommand(at, cmd);
+        if (r.analysis.cakesCompleted === 0 || stateKey(r.nextState) === playedKey) continue;
+        const e = evaluateMove(at, cmd);
+        if (e.verdict !== 'win') continue;
+        missedCompletion = e;
+        break;
+      }
     }
   }
-  // When the search is inconclusive, the move after `lo` is only a candidate.
-  const atLo = states[lo] as GameState;
-  const played = moves[lo] as Command;
-  const playedKey = stateKey(applyAny(atLo, played).nextState);
-  const evals = evaluateMoves(atLo, { childBudget: 60_000 });
-  const playedEval =
-    evals.find((e) => stateKey(applyCommand(atLo, e.cmd).nextState) === playedKey) ?? null;
-  const alternative =
-    evals.find(
-      (e) => e.verdict === 'win' && stateKey(applyCommand(atLo, e.cmd).nextState) !== playedKey,
-    ) ?? null;
-  const missedCompletion =
-    evals.find((e) => e.verdict === 'win' && e.cakes > 0 && (playedEval?.cakes ?? 0) === 0) ?? null;
-  const m = boardMetrics(atLo);
+  const m = boardMetrics(at);
   const fragmented =
     m.mostFragmentedFlavor === null
       ? null
@@ -90,11 +132,11 @@ export function analyzeFailure(
           plates: m.platesPerFlavor[m.mostFragmentedFlavor] ?? 0,
         };
   return {
-    conclusive,
-    lastWinningIndex: lo,
+    conclusive: found.conclusive,
+    lastWinningIndex: index,
     criticalMove: played,
-    criticalPlate: isToolCommand(played) ? null : (atLo.tray[played.slot]?.slices ?? null),
-    movesAfterCritical: n - (lo + 1),
+    criticalPlate: isToolCommand(played) ? null : (at.tray[played.slot]?.slices ?? null),
+    movesAfterCritical: n - (index + 1),
     fragmented,
     missedCompletion,
     alternative,

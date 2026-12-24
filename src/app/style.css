@@ -41,21 +41,29 @@ body {
   gap: 8px;
   padding: 6px 0;
 }
-#hud-info {
+#level-title {
   flex: 1;
   min-width: 0;
-}
-#level-title {
   font-weight: 700;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+/* The mode, above the name of its puzzle. */
+#level-title small {
+  display: block;
+  font-size: 0.75rem;
 }
 #hud-values {
   display: flex;
-  gap: 12px;
-  font-size: 0.85rem;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 8px;
+  padding-bottom: 6px;
+  font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
+}
+#hud-values span:empty {
+  display: none;
 }
 #orders {
   display: flex;
@@ -107,14 +115,11 @@ body {
   gap: 6px;
   padding: 8px 0;
 }
-#actions {
-  flex-wrap: wrap;
-}
 #actions .btn {
   flex: 1 1 auto;
-  min-width: 0;
-  padding-inline: 6px;
+  padding-inline: 4px;
   white-space: nowrap;
+  font-size: clamp(0.85rem, 4vw, 1rem);
 }
 .btn {
   min-width: 44px;
@@ -228,18 +233,21 @@ input[type='range'] {
   width: 100%;
   min-height: 44px;
 }
-#result-values {
-  display: flex;
-  gap: 16px;
-  font-variant-numeric: tabular-nums;
+#result-analysis:empty {
+  display: none;
 }
 #result-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
+/* Two to a row; the main action and a button left over get a row of their own. */
 #result-actions .btn {
-  flex: 1;
+  flex: 1 1 calc(50% - 4px);
+  padding-inline: 6px;
+}
+#result-actions .btn.primary {
+  flex-basis: 100%;
 }
 .hats-big {
   font-size: 1.6rem;
@@ -336,11 +344,19 @@ input[type='range'] {
 }
 .rows {
   display: grid;
-  grid-template-columns: 1fr auto;
   gap: 2px 12px;
   margin: 0;
   font-variant-numeric: tabular-nums;
   font-size: 0.9rem;
+}
+.rows > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.rows > div dt {
+  flex: none;
+  max-width: 70%;
 }
 .rows.three {
   grid-template-columns: 1fr auto auto;
@@ -353,11 +369,6 @@ input[type='range'] {
   text-align: right;
 }
 
-#hud-values {
-  flex-wrap: wrap;
-  gap: 2px 10px;
-  font-size: 0.8rem;
-}
 .button-row {
   flex-wrap: wrap;
 }
@@ -375,34 +386,74 @@ input[type='range'] {
   font-size: 0.75rem;
 }
 
-/* Earned tools */
+/* Earned tools: one row of fixed height */
 #tools {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 4px 0;
-  font-size: 0.85rem;
-}
-#tools .tools-row {
-  display: flex;
-  gap: 12px;
+  flex: none;
   align-items: center;
-}
-#tools .tools-energy {
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
+  gap: 6px;
+  height: 52px;
+  overflow-x: auto;
 }
 #tools .btn {
-  min-height: 44px;
-  padding: 4px 10px;
+  flex: 1 1 44px;
+  min-width: min-content;
+  max-width: 120px;
+  height: 44px;
+  padding: 0 3px;
+  font-size: 0.75rem;
+  line-height: 1.2;
 }
 #tools .btn[aria-pressed='true'] {
-  border-color: var(--accent, #c2410c);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
 }
-#tools .peek {
-  padding: 2px 8px;
+.tools-lead {
+  flex: none;
+  /* As narrow as its longest word, so a label and its value take two lines. */
+  width: min-content;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.peek-list {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+@media (max-width: 340px) {
+  #tools {
+    gap: 4px;
+  }
+}
+/* One column per plate, one line per flavour. */
+.peek {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-content: center;
+  align-items: center;
+  gap: 1px 3px;
+  height: 46px;
+  padding: 0 3px;
   border-radius: 8px;
   background: var(--panel);
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.peek i {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  font-size: 9px;
+  font-style: normal;
 }
 
 /* Recipe book and bakery */

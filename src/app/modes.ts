@@ -1,6 +1,6 @@
 import type { GameSession } from './session';
-import modesData from '../content/modes.json';
-import { dailyLevel, dateKey, playableDays, type DailyEntry } from '../game/modes/daily';
+import { allRescues, MODES } from './puzzles';
+import { dailyLevel, dateKey, playableDays } from '../game/modes/daily';
 import {
   endlessRules,
   passLevel,
@@ -9,17 +9,10 @@ import {
   type ZenConfig,
 } from '../game/modes/generate';
 import { checkRescue, decodeRescue, encodeRescue, type RescueCheck } from '../game/modes/rescue';
-import type { LevelDefinition, ModeId } from '../game/model/types';
+import type { LevelDefinition, PuzzleMode } from '../game/model/types';
 import { hashSeed } from '../game/rules/rng';
 import { saveProgress } from '../save/storage';
 import { t } from '../ui/strings';
-
-interface ModesContent {
-  daily: DailyEntry[];
-  recipes: LevelDefinition[];
-  rescue: LevelDefinition[];
-}
-export const MODES = modesData as unknown as ModesContent;
 
 const $ = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
 
@@ -39,15 +32,6 @@ export function todayKey(): string {
   return forced && /^\d{4}-\d{2}-\d{2}$/.test(forced) ? forced : dateKey(new Date());
 }
 
-/** Rescue boards shipped with the game plus the ones this player imported or converted. */
-export function allRescues(session: GameSession): LevelDefinition[] {
-  const own = session.progress.modes.rescues.flatMap((r) => {
-    const level = decodeRescue(r.code, r.id);
-    return level ? [level] : [];
-  });
-  return [...MODES.rescue, ...own];
-}
-
 export function addRescue(session: GameSession, level: LevelDefinition): string {
   const code = encodeRescue(level);
   const rescues = session.progress.modes.rescues.filter((r) => r.id !== level.id);
@@ -61,8 +45,9 @@ export function addRescue(session: GameSession, level: LevelDefinition): string 
 }
 
 export interface ModeHandlers {
-  start(level: LevelDefinition, mode: ModeId): void;
+  start(level: LevelDefinition, mode: PuzzleMode): void;
   startEndless(seed: string): void;
+  resumeEndless(): void;
   close(): void;
 }
 
@@ -130,19 +115,26 @@ export function buildModes(
   );
   const rules = endlessRules(1);
   endless.appendChild(
-    el(
-      'div',
-      {},
-      `${L('unverified')} · ${L('flavourCount')} ${rules.flavors}+ · ${L('cakes')} ${rules.cakes}+`,
-    ),
+    el('div', {}, `${L('flavourCount')} ${rules.flavors}+ · ${L('cakes')} ${rules.order}+`),
   );
+  const runButtons = el('div', { className: 'chips' });
+  if (e.run) {
+    const resume = el(
+      'button',
+      { type: 'button', className: 'btn primary', id: 'resume-endless' },
+      `${L('resume')}: ${L('stage')} ${e.run.stage}`,
+    );
+    resume.addEventListener('click', () => h.resumeEndless());
+    runButtons.appendChild(resume);
+  }
   const startEndless = el(
     'button',
-    { type: 'button', className: 'btn primary', id: 'start-endless' },
+    { type: 'button', className: `btn${e.run ? '' : ' primary'}`, id: 'start-endless' },
     L('start'),
   );
   startEndless.addEventListener('click', () => h.startEndless(seed()));
-  endless.appendChild(startEndless);
+  runButtons.appendChild(startEndless);
+  endless.appendChild(runButtons);
 
   // Zen Kitchen
   const zg = group(L('zen'));
@@ -220,7 +212,7 @@ export function buildModes(
   // Rescue Kitchen
   const sg = group(L('rescue'));
   const rr = el('div', { className: 'chips' });
-  for (const level of allRescues(session)) {
+  for (const level of allRescues(session.progress.modes)) {
     const b = el('button', { type: 'button', className: 'btn' }, `${level.title}${mark(level.id)}`);
     b.dataset.puzzle = level.id;
     b.addEventListener('click', () => h.start(level, 'rescue'));

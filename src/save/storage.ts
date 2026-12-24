@@ -1,4 +1,5 @@
 import type { SerializedHistory } from '../game/history/history';
+import type { PuzzleMode } from '../game/model/types';
 
 export type Language = 'en' | 'hr';
 export type AnimationSpeed = 'normal' | 'fast' | 'off';
@@ -41,9 +42,24 @@ export interface ModeResult {
   lowPeak: number;
 }
 
+/** An Endless Service run: the stage being played and the score of the cleared ones. */
+export interface EndlessRun {
+  seed: string;
+  stage: number;
+  banked: number;
+}
+
+/** A mode puzzle that reopens after a reload. */
+export interface ActivePuzzle {
+  mode: PuzzleMode;
+  levelId: string;
+}
+
 export interface ModeProgress {
   results: Record<string, ModeResult>;
-  endless: { bestStage: number; bestScore: number; lastSeed: string };
+  endless: { bestStage: number; bestScore: number; lastSeed: string; run: EndlessRun | null };
+  /** The mode puzzle on the board, or null while a campaign level is. */
+  active: ActivePuzzle | null;
   /** Rescue codes imported or converted by the player. */
   rescues: Array<{ id: string; code: string }>;
   /** Finished tutorial lessons. */
@@ -53,7 +69,8 @@ export interface ModeProgress {
 export function defaultModes(): ModeProgress {
   return {
     results: {},
-    endless: { bestStage: 0, bestScore: 0, lastSeed: 'sunny' },
+    endless: { bestStage: 0, bestScore: 0, lastSeed: 'sunny', run: null },
+    active: null,
     rescues: [],
     tutorials: [],
   };
@@ -140,6 +157,21 @@ export function migrateSettings(raw: unknown): Settings | null {
   };
 }
 
+const RESUMABLE: readonly string[] = ['daily', 'endless', 'zen', 'rescue', 'recipe', 'pass'];
+
+function readRun(raw: unknown): EndlessRun | null {
+  if (!isObject(raw) || typeof raw.seed !== 'string' || !raw.seed) return null;
+  const whole = (v: unknown, min: number): v is number => Number.isInteger(v) && Number(v) >= min;
+  if (!whole(raw.stage, 1) || !whole(raw.banked, 0)) return null;
+  return { seed: raw.seed.slice(0, 20), stage: raw.stage, banked: raw.banked };
+}
+
+function readActive(raw: unknown): ActivePuzzle | null {
+  if (!isObject(raw) || typeof raw.levelId !== 'string') return null;
+  if (typeof raw.mode !== 'string' || !RESUMABLE.includes(raw.mode)) return null;
+  return { mode: raw.mode as ActivePuzzle['mode'], levelId: raw.levelId };
+}
+
 function migrateModes(raw: unknown): ModeProgress {
   const m = defaultModes();
   if (!isObject(raw)) return m;
@@ -162,8 +194,11 @@ function migrateModes(raw: unknown): ModeProgress {
       bestStage: typeof e.bestStage === 'number' ? e.bestStage : 0,
       bestScore: typeof e.bestScore === 'number' ? e.bestScore : 0,
       lastSeed: typeof e.lastSeed === 'string' && e.lastSeed ? e.lastSeed.slice(0, 20) : 'sunny',
+      run: readRun(e.run),
     };
   }
+  // `run` and `active` were added within version 3; older saves simply have neither.
+  m.active = readActive(raw.active);
   if (Array.isArray(raw.rescues)) {
     m.rescues = raw.rescues
       .filter(
