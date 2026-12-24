@@ -1359,3 +1359,10 @@ if (
 }
 if (session.state.moveNumber === 0)
   showStory(session, session.pendingDialogue('before'), () => undefined);
+
+// Stores the game for offline play. The development server has no service worker.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => undefined);
+  });
+}

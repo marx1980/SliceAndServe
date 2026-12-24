@@ -690,3 +690,20 @@ test('level cells stay at least 44 px on a short phone screen', async ({ page, v
     expect(size, `level ${number}`).toBeGreaterThanOrEqual(44);
   }
 });
+
+test.describe('without a network', () => {
+  test.use({ serviceWorkers: 'allow' });
+  test('the stored game opens, plays and gives hints', async ({ page, context }) => {
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+      while (!navigator.serviceWorker.controller) await new Promise((r) => setTimeout(r, 50));
+    });
+    await context.setOffline(true);
+    await page.reload();
+    await expect(page.locator('#stage canvas')).toBeVisible();
+    await playMove(page);
+    expect((await state(page)).moveNumber).toBe(1);
+    await page.locator('#btn-hint').click();
+    await expect(page.locator('#coach')).toContainText('Hint 1/6');
+  });
+});
