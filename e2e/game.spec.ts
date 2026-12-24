@@ -154,18 +154,49 @@ test('keyboard play advances moves until the game ends or the cap is hit', async
   expect(s.moveNumber).toBeGreaterThan(0);
 });
 
-/** Plays the first legal move, or a random one, through the app. */
-async function playMove(page: Page, random = false): Promise<void> {
-  await page.evaluate((rnd) => {
-    const sas = (window as unknown as { __sas: Sas }).__sas;
-    const s = sas.state();
-    const slots = s.tray.map((p, i) => (p ? i : -1)).filter((i) => i >= 0);
-    const cells = s.board.map((p, i) => (s.playable[i] && !p ? i : -1)).filter((i) => i >= 0);
-    const pick = <T>(a: T[]): T =>
-      rnd ? (a[Math.floor(Math.random() * a.length)] as T) : (a[0] as T);
-    const cell = pick(cells);
-    sas.play({ slot: pick(slots), row: Math.floor(cell / s.columns), column: cell % s.columns });
-  }, random);
+/** Plays the first legal move, or the one that `next` picks with numbers from 0 to 1, through the app. */
+async function playMove(page: Page, next: () => number = () => 0): Promise<void> {
+  await page.evaluate(
+    (at) => {
+      const sas = (window as unknown as { __sas: Sas }).__sas;
+      const s = sas.state();
+      const slots = s.tray.map((p, i) => (p ? i : -1)).filter((i) => i >= 0);
+      const cells = s.board.map((p, i) => (s.playable[i] && !p ? i : -1)).filter((i) => i >= 0);
+      const pick = <T>(a: T[], share: number): T => a[Math.floor(share * a.length)] as T;
+      const cell = pick(cells, at.cell);
+      sas.play({
+        slot: pick(slots, at.slot),
+        row: Math.floor(cell / s.columns),
+        column: cell % s.columns,
+      });
+    },
+    { cell: next(), slot: next() },
+  );
+}
+
+/** The same numbers on every run, so a game played with them always ends the same way. */
+function seeded(seed: number): () => number {
+  let x = seed;
+  return () => {
+    x = (x * 48271) % 2147483647;
+    return x / 2147483647;
+  };
+}
+
+/** Opens level 4 and loses it with careless moves, the same ones on every run. */
+async function loseLevel4(page: Page): Promise<void> {
+  await openLevel(page, 4);
+  const next = seeded(1);
+  for (let attempt = 0; attempt < 8; attempt++) {
+    for (let i = 0; i < 60; i++) {
+      if ((await state(page)).status !== 'playing') break;
+      await playMove(page, next);
+    }
+    if ((await state(page)).status === 'lost') break;
+    // Careless play can win too: start the level again.
+    await page.locator('#result-actions .btn', { hasText: 'Replay' }).click();
+  }
+  expect((await state(page)).status).toBe('lost');
 }
 
 test('hint ladder climbs six rungs, is labelled, and demonstrates a winning solution', async ({
@@ -225,22 +256,7 @@ test('timeline: scrub, branch, bookmark and return to the earlier branch', async
 test('failure analysis names the closing move and retry returns to the winning position', async ({
   page,
 }) => {
-  await page.locator('#btn-menu').click();
-  await page.locator('#level-grid .level-btn').nth(3).click();
-  for (let attempt = 0; attempt < 6; attempt++) {
-    for (let i = 0; i < 40; i++) {
-      if ((await state(page)).status !== 'playing') break;
-      await playMove(page, true);
-    }
-    if ((await state(page)).status === 'lost') break;
-    await page
-      .locator('#result .btn')
-      .last()
-      .click()
-      .catch(() => undefined);
-    await page.locator('#btn-restart').click();
-  }
-  expect((await state(page)).status).toBe('lost');
+  await loseLevel4(page);
   await expect(page.locator('#result')).toBeVisible({ timeout: 10000 });
   await expect(page.locator('#result-analysis')).toContainText('Last winning move', {
     timeout: 60000,
@@ -265,14 +281,14 @@ test('Teach Me compares a played move with the recommendation', async ({ page })
   const row = page.locator('#settings-body .row', { hasText: 'Teach Me' });
   await row.locator('button', { hasText: 'On' }).click();
   await page.locator('#settings-close').click();
-  await playMove(page, true);
+  await playMove(page, Math.random);
   await expect(page.locator('#coach')).toContainText('Teach Me', { timeout: 20000 });
   await expect(page.locator('#coach .badge')).toHaveText(/Matches|Differs/);
   await expect(page.locator('#coach dl.rows')).toContainText('Route');
 });
 
 test('suspend and resume: the timeline survives a reload', async ({ page }) => {
-  await playMove(page, true);
+  await playMove(page, Math.random);
   const before = await page.evaluate(() => (window as unknown as { __sas: Sas }).__sas.history());
   expect(before.length).toBeGreaterThan(1);
   await page.reload();
@@ -400,18 +416,7 @@ test('modes screen fits the width with no horizontal scroll', async ({ page }) =
 
 test('a lost board converts into a Rescue puzzle that can be played', async ({ page }) => {
   test.setTimeout(120_000);
-  await page.locator('#btn-menu').click();
-  await page.locator('#level-grid .level-btn').nth(3).click();
-  let lost = false;
-  for (let attempt = 0; attempt < 8 && !lost; attempt++) {
-    for (let i = 0; i < 60; i++) {
-      if ((await state(page)).status !== 'playing') break;
-      await playMove(page, true);
-    }
-    lost = (await state(page)).status === 'lost';
-    if (!lost) await page.locator('#btn-restart').click({ force: true });
-  }
-  test.skip(!lost, 'random play kept winning; nothing to convert');
+  await loseLevel4(page);
   await expect(page.locator('#result')).toBeVisible();
   await page.locator('#result-actions button', { hasText: 'To Rescue' }).click();
   await expect(page.locator('#modes')).toBeVisible();
