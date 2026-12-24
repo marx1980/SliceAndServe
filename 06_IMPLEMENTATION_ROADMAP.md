@@ -1,5 +1,7 @@
 # 06: Implementation Roadmap
 
+`plan.md` holds the current order. Phases 1 to 6 are done; a rebalance, first-minutes work, a playtest and new mechanics come before Phase 8, and Phase 7 is last.
+
 ## Phase 1: Pure rules prototype
 Deliver state model, board, standard plates, normal slices, placement command, deterministic resolution per `00_RULES_SPEC.md`, completion, win/loss, both tray models, seeded queue generation, and exhaustive unit tests. Use placeholder colours and patterns.
 
@@ -22,7 +24,7 @@ Deliver Daily Bake framework, Endless Service, Zen Kitchen, Rescue Kitchen, Reci
 Deliver puzzle editor, validation, difficulty estimation, share-code import/export, JSON import/export, and house rules.
 
 ## Phase 8: Release polish
-Deliver accessibility audit, performance optimization, PWA support, GitHub Pages deployment, Player Promise, credits, and a credible first-chapter conclusion or campaign ending.
+Deliver accessibility audit, performance optimization, Player Promise, credits, and a credible first-chapter conclusion or campaign ending.
 
 ## Commit sequence
 1. Scaffold and state model
