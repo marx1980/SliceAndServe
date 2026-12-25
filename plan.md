@@ -1,48 +1,61 @@
 # Build Plan
 This is the source of truth for what should be built next.
 
-The order follows the review of the build on 2026-12-23: the core game settles first, and the Bakery Workshop comes last because its share codes and difficulty estimates depend on it.
+The order follows the reviews of the build on 2026-12-23 and 2026-12-24. The core game settles first, the rewards come before the playtest so that testers see the whole idea, and the Bakery Workshop comes last because its share codes and difficulty estimates depend on the core game.
 
 ## NEXT
 
 ### 13. First minutes and feel
 Status: NEXT
 Goal:
-A new player is playing within one tap, and a finished cake feels like one.
+A new player is playing within one tap, a finished cake feels like one, and a win shows what it earned.
 - A new player starts on the first lesson board, not on a story over a list.
-- A finished cake is seen: slices travel, the cake forms, holds, then flies to its order.
-- The win dialog shows the recipe stamp and any bakery area just earned.
-- A home screen with Continue, Daily Bake, Levels, Modes and Bakery.
+- A home screen with Continue, Daily Bake, Levels, Modes, Recipes, Bakery and Records. Continue opens the next level, not the last one won.
+- The win dialog shows the new recipe with its picture, the bakery area just opened or the way to the next one, and new bests.
+- A finished cake is seen and heard: slices travel, the cake forms, holds, then flies to its order.
+- The preview shows what a move does to the streak.
+- Two taps a move: a plate stays selected after a placement.
+- "Tool 4/6" instead of "Energy 4/6"; the tray setting says what it does; level names in Croatian.
 - The keyboard ring shows only after a key press.
-- Level names in Croatian.
 - A hint leaves the board larger on short phone screens.
 
-Done when: a new player's first tap is a game move.
+Done when: a new player's first tap is a game move, and a win names everything it earned.
 
 ---
 
 ## QUEUED
 
-### 14. Playtest
+### 14. Rewards
+Every mode adds to one bakery that the player can see. No coins, no lives, no random prizes, no streak that can be lost.
+- One drawn bakery on the home screen. Wins light up its areas; hats open decorations, with two to choose from each time. Hats are counted, never spent, and the other modes give some too.
+- The daily cake: each Daily Bake adds a slice, six slices on any six days make a cake and a seasonal recipe.
+- Share a Daily Bake result as a short text: moves, streak and one mark per move.
+- A new Daily Bake pool by the rules of the rebalance. Today 42 puzzles repeat after 42 days, and every loss of the ordinary agent comes from too few plates.
+- Recipe Challenges in order of difficulty.
+- Modes screen with one card per mode.
+
+Done when: every mode adds to something on the home screen.
+
+### 15. Playtest
 Five people play L01 to L10 without help.
 
 Done when: they can say why they lost, and they choose to play on.
 
-### 15. New mechanics
+### 16. New mechanics
 About one every seven levels: locked plate, double-layer slice, cooling rack. Two order types: orders in a set sequence, and orders to keep cells free.
 
 Done when: every changed level is verified in both tray models.
 
-### 16. Release polish (was Phase 8)
+### 17. Release polish (was Phase 8)
 Relaxed and Classic profiles, session-length notice, Player Promise, credits, accessibility audit, performance. The Pages deployment runs only after the tests pass; today every push to main goes live without waiting for them.
 
 Done when: the release checklist in `05_TESTING_SIMULATION_AND_ACCEPTANCE.md` passes.
 
-### 17. Bakery Workshop (was Phase 7)
+### 18. Bakery Workshop (was Phase 7)
 Puzzle editor, share codes and playtesting. See `06_IMPLEMENTATION_ROADMAP.md`.
 
 ### Not scheduled
-Weekly goals, Rush Hour, Puzzle of the Week.
+Orders from the characters (pick one of three, open until done), Rush Hour, Puzzle of the Week.
 
 ## COMPLETED
 
