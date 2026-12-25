@@ -9,6 +9,8 @@ import {
 } from '../game/scenes/BoardScene';
 import { FLAVORS } from '../content/flavors';
 import { LEVELS } from '../content/levels';
+import { levelNumber, numberedName } from '../content/levels/names';
+import { recipeArt } from '../content/recipeArt';
 import receiptsJson from '../content/receipts.json';
 import { setVolume } from '../ui/sound';
 import { t } from '../ui/strings';
@@ -21,7 +23,17 @@ import { cancelAnalysis, requestAnalysis } from '../game/analysis/client';
 import type { EngineResult, GameState, OrderSpec, PlacePlateCommand } from '../game/model/types';
 import { hatCount, completedCount, exportSaves, importSaves } from '../save/storage';
 import type { AnimationSpeed, Language, PlateTheme, TrayModeSetting } from '../save/storage';
-import { buildBakery, buildRecipes, goalLabel, showEnding, showStory } from './panels';
+import {
+  buildBakery,
+  buildRecipes,
+  goalLabel,
+  progressBar,
+  recordRows,
+  showEnding,
+  showStory,
+} from './panels';
+import { buildHome, dayName, nextArea, todaysPuzzle } from './home';
+import { createFlights } from './flights';
 import { createToolsUi } from './toolsUi';
 import { addRescue, buildModes } from './modes';
 import { MODES } from './puzzles';
@@ -55,14 +67,21 @@ const animFactor = (): number =>
 
 // ---- scene ---------------------------------------------------------------------------------
 
-const scene = new BoardScene(session, {
+const flights = createFlights($('orders'), () => updateHud(scene.inHand));
+
+const scene: BoardScene = new BoardScene(session, {
   onChange: (preview, slot) => {
     lastPreview = preview;
     updateHud(slot);
   },
   onMove: (result) => {
+    if (animFactor() > 0) flights.expect(result);
     announceMove(result);
     teachAfterMove(result);
+  },
+  onServe: (cake) => {
+    const def = FLAVORS[session.level.flavors[cake.flavor] ?? ''];
+    if (def) flights.launch(cake, def);
   },
   acceptsKey: boardHasKeys,
   onGameKey: () => $('stage').focus({ preventScroll: true }),
@@ -173,8 +192,7 @@ function updateHud(selectedSlot: number | null): void {
   const state = session.state;
   const mode = session.mode;
   const title = $('level-title');
-  if (mode === 'campaign')
-    title.textContent = `${session.level.id.replace('L', '')}. ${session.level.title}`;
+  if (mode === 'campaign') title.textContent = numberedName(session.level, lang());
   else {
     const name = document.createElement('small');
     name.textContent = L(mode === 'tutorial' ? 'tutorials' : mode);
@@ -185,7 +203,9 @@ function updateHud(selectedSlot: number | null): void {
         ? L(session.tutorial?.lesson.titleKey ?? 'tutorials')
         : mode === 'endless'
           ? `${L('stage')} ${session.endless.stage}`
-          : session.level.title,
+          : mode === 'daily'
+            ? dayName(session.level.title, lang())
+            : session.level.title,
     );
   }
   const score = mode === 'endless' ? session.endless.banked + state.score : state.score;
@@ -196,19 +216,23 @@ function updateHud(selectedSlot: number | null): void {
       : `${L('moves')} ${state.moveNumber}`;
   const platesLeft = state.tray.filter(Boolean).length + state.queue.length - state.queueIndex;
   $('v-plates').textContent = `${L('platesLeft')} ${platesLeft}`;
-  // A reached streak goal stays reached, whatever the current streak is.
-  const best = goal?.kind === 'streak' ? session.bestStreak() : 0;
-  const streak = goal?.kind === 'streak' && best >= goal.length ? goal.length : state.streak;
+  // A preview shows what the move does to the streak, before it is made.
+  const after = lastPreview?.nextState.streak ?? state.streak;
+  const streak = after === state.streak ? `${after}` : `${state.streak} → ${after}`;
   $('v-streak').textContent =
-    mode === 'zen' || goal?.kind === 'streak' ? '' : `${L('streak')} ${state.streak}`;
+    mode === 'zen' || goal?.kind === 'streak' ? '' : `${L('streak')} ${streak}`;
   // The campaign shows the score only as progress toward a score goal; its orders count the cakes.
   $('v-score').textContent = mode === 'zen' || mode === 'campaign' ? '' : `${L('score')} ${score}`;
+  // A reached streak goal stays reached, whatever the current streak is.
+  const reached = goal?.kind === 'streak' && session.bestStreak() >= goal.length;
   $('v-goal').textContent =
     mode === 'pass'
       ? `${L('player')} ${session.passPlayer() + 1}`
-      : goal
-        ? `★ ${goalLabel(lang(), goal, { score, streak })}`
-        : '';
+      : reached
+        ? `★ ${L('streak')} ${streak} ✓`
+        : goal
+          ? `★ ${goalLabel(lang(), goal, { score: String(score), streak })}`
+          : '';
   renderQueue();
   renderLesson();
 
@@ -219,8 +243,10 @@ function updateHud(selectedSlot: number | null): void {
     if (!progress) return;
     const previewProgress = lastPreview?.nextState.orderProgress[i];
     const gain = previewProgress ? previewProgress.value - progress.value : 0;
+    // Cakes in the air count when they land.
+    const held = flights.held(i);
     const li = document.createElement('li');
-    li.className = `order${progress.complete ? ' done' : ''}`;
+    li.className = `order${progress.complete && held === 0 ? ' done' : ''}`;
     const label = orderLabel(spec);
     if (label.swatch !== undefined) {
       const sw = document.createElement('span');
@@ -229,7 +255,7 @@ function updateHud(selectedSlot: number | null): void {
       li.appendChild(sw);
     }
     const text = document.createElement('span');
-    text.textContent = `${label.text} ${progress.value}/${progress.target}`;
+    text.textContent = `${label.text} ${progress.value - held}/${progress.target}`;
     li.appendChild(text);
     if (gain > 0) {
       const d = document.createElement('span');
@@ -288,14 +314,11 @@ function applyStrings(): void {
   set('btn-place', 'place');
   set('btn-restart', 'restart');
   set('menu-title', 'levels');
-  set('menu-fair', 'fairBake');
-  set('menu-recipes', 'recipes');
-  set('menu-modes', 'modes');
-  set('menu-tutorial', 'tutorials');
+  set('records-title', 'records');
+  set('records-close', 'close');
   set('tutorials-close', 'close');
   set('lesson-exit', 'exit');
   set('modes-close', 'close');
-  set('menu-bakery', 'bakery');
   set('recipes-close', 'close');
   set('bakery-close', 'close');
   set('menu-close', 'close');
@@ -331,13 +354,13 @@ function moveText(plate: readonly number[] | null, cmd: PlacePlateCommand): stri
 
 function rowsList(
   into: HTMLElement,
-  rows: Array<{ label: string; values: string[] }>,
+  rows: Array<{ label: string; values: string[]; note?: string }>,
   header?: string[],
 ): void {
   into.replaceChildren();
   const columns = rows[0]?.values.length ?? 1;
   into.classList.toggle('three', columns > 1);
-  const add = (label: string, values: string[]): void => {
+  const add = (label: string, values: string[], note?: string): void => {
     const cells = [
       Object.assign(document.createElement('dt'), { textContent: label }),
       ...values.map((v) => Object.assign(document.createElement('dd'), { textContent: v })),
@@ -347,11 +370,16 @@ function rowsList(
       // Every row shares its width by itself, so one long value does not squeeze all labels.
       const row = document.createElement('div');
       row.append(...cells);
+      if (note) {
+        const mark = Object.assign(document.createElement('dd'), { textContent: note });
+        mark.className = 'note';
+        cells[0]?.after(mark);
+      }
       into.appendChild(row);
     }
   };
   if (header) add('', header);
-  for (const r of rows) add(r.label, r.values);
+  for (const r of rows) add(r.label, r.values, r.note);
 }
 
 function button(text: string, onClick: () => void, cls = 'btn'): HTMLButtonElement {
@@ -594,21 +622,24 @@ function hats(n: number): string {
 
 function buildMenu(): void {
   const grid = $('level-grid');
+  const target = session.continueTarget;
   grid.replaceChildren();
   for (const level of LEVELS) {
     const p = session.progress.levels[level.id];
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'btn level-btn';
-    const num = document.createElement('span');
-    num.className = 'num';
-    num.textContent = level.id.replace('L', '');
+    b.className = `btn level-btn${target.kind === 'level' && target.id === level.id ? ' next' : ''}`;
+    b.dataset.level = level.id;
     const title = document.createElement('span');
-    title.textContent = level.title;
+    title.textContent = numberedName(level, lang());
+    const foot = document.createElement('span');
+    foot.className = 'level-foot';
     const h = document.createElement('span');
     h.className = 'hats';
     h.textContent = hats(hatCount(p));
-    b.append(num, title, h);
+    foot.appendChild(h);
+    if (p?.completed) foot.append(`${L('moves')} ${p.bestMoves}`);
+    b.append(title, foot);
     b.addEventListener('click', () => {
       show('menu', false);
       startLevel(level.id);
@@ -648,7 +679,7 @@ function buildSettings(): void {
   const s = session.settings;
   segmented<TrayModeSetting>(
     body,
-    'tray',
+    'newPlates',
     [
       ['slot', 'slot'],
       ['batch', 'batch'],
@@ -757,6 +788,22 @@ function buildSettings(): void {
   row.append(label, range);
   body.appendChild(row);
 
+  if ('vibrate' in navigator) {
+    segmented<'on' | 'off'>(
+      body,
+      'vibration',
+      [
+        ['on', 'on'],
+        ['off', 'off'],
+      ],
+      s.vibration ? 'on' : 'off',
+      (v) => {
+        session.updateSettings({ vibration: v === 'on' });
+        buildSettings();
+      },
+    );
+  }
+
   const saves = document.createElement('div');
   saves.className = 'row';
   const savesLabel = document.createElement('label');
@@ -790,6 +837,13 @@ function buildSettings(): void {
   );
   saves.append(savesLabel, box);
   body.appendChild(saves);
+
+  const fair = button(L('fairBake'), () => {
+    buildFair();
+    show('fairbake', true);
+  });
+  fair.id = 'settings-fair';
+  body.appendChild(fair);
 }
 
 // ---- timeline ------------------------------------------------------------------------------
@@ -856,7 +910,7 @@ async function replayActive(): Promise<void> {
 function scheduleResult(): void {
   window.clearTimeout(resultTimer);
   if (session.state.status === 'playing') return;
-  resultTimer = window.setTimeout(showResult, 500 + 700 * animFactor());
+  resultTimer = window.setTimeout(showResult, Math.max(500, scene.effectsMs + 500));
 }
 
 /** The lost game being explained. The report is worked out while the last move still animates. */
@@ -957,24 +1011,33 @@ function convertToRescue(from: GameState): void {
 }
 
 /** Label and value rows for a finished game. */
-function resultRows(state: GameState): Array<{ label: string; values: string[] }> {
-  const rows: Array<{ label: string; values: string[] }> = [];
-  const add = (key: string, value: string | number): void => {
-    rows.push({ label: L(key), values: [String(value)] });
+function resultRows(state: GameState): Array<{ label: string; values: string[]; note?: string }> {
+  const rows: Array<{ label: string; values: string[]; note?: string }> = [];
+  const add = (key: string, value: string | number, better = false): void => {
+    const row = { label: L(key), values: [String(value)] };
+    rows.push(better ? { ...row, note: L('newBest') } : row);
   };
+  const better =
+    state.status === 'won' && session.reward
+      ? session.reward.better
+      : { moves: false, score: false, streak: false };
   const mark = (ok: boolean): string => (ok ? '✓' : '✗');
   const { mode } = session;
   const won = state.status === 'won';
   if (won && mode === 'campaign') {
     const earned = session.hatsFor(state);
-    add('hatMoves', `${state.moveNumber}/${session.level.moveTarget} ${mark(earned.moves)}`);
+    add(
+      'hatMoves',
+      `${state.moveNumber}/${session.level.moveTarget} ${mark(earned.moves)}`,
+      better.moves,
+    );
     if (session.level.mastery)
       add('hatMastery', `${goalLabel(lang(), session.level.mastery)} ${mark(earned.mastery)}`);
-    add('score', state.score);
+    add('score', state.score, better.score);
     return rows;
   }
   if (mode === 'endless') add('stage', session.endless.stage);
-  add('moves', state.moveNumber);
+  add('moves', state.moveNumber, better.moves);
   if (won && mode === 'pass') {
     session.passStats().forEach((p, i) => {
       rows.push({
@@ -985,13 +1048,44 @@ function resultRows(state: GameState): Array<{ label: string; values: string[] }
     return rows;
   }
   if (mode === 'zen' || (won && mode === 'tutorial')) return rows;
-  add('score', mode === 'endless' ? session.endless.banked + state.score : state.score);
+  add(
+    'score',
+    mode === 'endless' ? session.endless.banked + state.score : state.score,
+    better.score,
+  );
   if (won && mode !== 'endless') {
     const w = session.winStats();
-    add('streak', w.streak);
+    add('streak', w.streak, better.streak);
     add('peak', w.peak);
   }
   return rows;
+}
+
+/** The recipe and the bakery area this win earned, and the way to the next area. */
+function renderReward(): void {
+  const { reward } = session;
+  const earned = session.state.status === 'won' && session.mode === 'campaign' ? reward : null;
+  const root = $('result-reward');
+  root.replaceChildren();
+  const tile = (picture: string, label: string, name: string): void => {
+    const box = document.createElement('div');
+    box.className = 'reward';
+    const art = document.createElement('span');
+    art.className = 'art';
+    // Only the game's own drawings and glyphs come here.
+    art.innerHTML = picture;
+    const small = Object.assign(document.createElement('small'), { textContent: label });
+    const strong = Object.assign(document.createElement('strong'), { textContent: name });
+    box.append(art, small, strong);
+    root.appendChild(box);
+  };
+  if (earned?.recipe) tile(recipeArt(earned.recipe.id), L('newRecipe'), earned.recipe.name[lang()]);
+  if (earned?.opened) tile(earned.opened.glyph, L('openNow'), earned.opened.name[lang()]);
+  root.hidden = !root.firstChild;
+  const next = earned?.recipe ? nextArea(session) : null;
+  const bar = $('result-area');
+  bar.hidden = !next;
+  if (next) progressBar(bar, next.name, next.have, next.need);
 }
 
 function showResult(): void {
@@ -1005,7 +1099,7 @@ function showResult(): void {
   storyShown = false;
   $('result-title').textContent =
     state.status === 'won'
-      ? L('complete')
+      ? L(session.mode === 'tutorial' ? 'lessonDone' : 'complete')
       : session.mode === 'tutorial'
         ? L('stuck')
         : session.mode === 'zen'
@@ -1020,6 +1114,7 @@ function showResult(): void {
     hatsLine.textContent = hats(1 + (earned.moves ? 1 : 0) + (earned.mastery ? 1 : 0));
   }
   rowsList($('result-values'), resultRows(state));
+  renderReward();
 
   const analysis = $('result-analysis');
   analysis.replaceChildren();
@@ -1042,6 +1137,10 @@ function showResult(): void {
     if (state.status === 'won' && nextLesson) act('next', () => startTutorial(nextLesson), true);
     act('tutorials', () => openTutorials(), state.status === 'won' && !nextLesson);
     act('replay', () => session.restart());
+    const target = session.continueTarget;
+    if (target.kind === 'level')
+      act('level', () => startLevel(target.id)).textContent =
+        `${L('level')} ${levelNumber(target.id)}`;
   } else if (state.status === 'won') {
     const next = session.nextLevelId();
     if (next) act('next', () => startLevel(next), true);
@@ -1089,7 +1188,7 @@ function showResult(): void {
       }
     }
   }
-  act('menu', () => openMenu());
+  act('menu', () => openHome());
   if (session.mode !== 'campaign' && session.mode !== 'tutorial') act('modes', () => openModes());
   if (
     session.mode === 'campaign' &&
@@ -1102,6 +1201,8 @@ function showResult(): void {
     showEnding(session);
     return;
   }
+  // Three smaller actions fit one row under the main one.
+  actions.classList.toggle('three', actions.querySelectorAll('.btn:not(.primary)').length === 3);
   show('result', true);
   actions.querySelector<HTMLElement>('.btn:not(:disabled)')?.focus();
 }
@@ -1180,15 +1281,23 @@ function openTutorials(): void {
     b.dataset.lesson = lesson.id;
     body.appendChild(b);
   }
-  show('menu', false);
   show('tutorials', true);
   (body.firstElementChild as HTMLElement | null)?.focus();
 }
 
-function openMenu(): void {
+/** The home screen lies over the board. Screens opened from it lie on top and close back to it. */
+function openHome(): void {
+  buildHome(session);
+  show('home', true);
+  $('home').focus();
+}
+
+function openLevels(): void {
   buildMenu();
   show('menu', true);
-  ($('level-grid').firstElementChild as HTMLElement | null)?.focus();
+  const target = session.continueTarget;
+  const id = target.kind === 'level' ? target.id : session.progress.lastLevel;
+  document.querySelector<HTMLElement>(`#level-grid [data-level="${id}"]`)?.focus();
 }
 
 function startLevel(id: string): void {
@@ -1214,6 +1323,7 @@ function startMode(level: LevelDefinition, mode: PuzzleMode): void {
 function refreshAll(): void {
   applyStrings();
   buildMenu();
+  buildHome(session);
   buildSettings();
   updateHud(null);
 }
@@ -1227,36 +1337,50 @@ session.subscribe((e) => {
     return;
   }
   show('result', false);
+  if (e.kind === 'level') for (const id of ['home', 'menu', 'modes', 'tutorials']) show(id, false);
+  if (e.kind !== 'move') flights.clear();
   window.clearTimeout(resultTimer);
   if (!demoRunning) closeCoach();
   if (e.kind !== 'move') tools.cancel();
-  if (e.kind === 'move' && e.result?.events[0]?.type === 'tool') announceMove(e.result);
+  const toolMove = e.kind === 'move' && e.result?.events[0]?.type === 'tool' ? e.result : null;
+  if (toolMove && animFactor() > 0) flights.expect(toolMove);
   if (e.kind === 'level' || e.kind === 'restart') scene.loadLevel();
   else {
-    const effects = pendingEffects ?? undefined;
+    const effects = pendingEffects ?? toolMove ?? undefined;
     pendingEffects = null;
     scene.refresh(effects);
   }
+  // The result waits for the effects, so they start first.
+  if (toolMove) announceMove(toolMove);
 });
 
-$('btn-menu').addEventListener('click', openMenu);
-$('menu-close').addEventListener('click', () => show('menu', false));
-$('menu-fair').addEventListener('click', () => {
-  buildFair();
-  show('menu', false);
-  show('fairbake', true);
+$('btn-menu').addEventListener('click', openHome);
+$('home-continue').addEventListener('click', () => {
+  const target = session.continueTarget;
+  show('home', false);
+  if (target.kind === 'level') startLevel(target.id);
 });
+$('home-daily').addEventListener('click', () => {
+  const daily = todaysPuzzle();
+  if (daily) startMode(daily, 'daily');
+});
+$('home-levels').addEventListener('click', openLevels);
+$('home-settings').addEventListener('click', () => $('btn-settings').click());
+$('menu-close').addEventListener('click', () => show('menu', false));
 $('fair-close').addEventListener('click', () => show('fairbake', false));
 $('menu-recipes').addEventListener('click', () => {
   buildRecipes(session);
-  show('menu', false);
   show('recipes', true);
 });
 $('menu-bakery').addEventListener('click', () => {
   buildBakery(session, () => undefined);
-  show('menu', false);
   show('bakery', true);
 });
+$('menu-records').addEventListener('click', () => {
+  rowsList($('records-rows'), recordRows(session));
+  show('records', true);
+});
+$('records-close').addEventListener('click', () => show('records', false));
 const modeHandlers = {
   start: startMode,
   startEndless: (seed: string) => {
@@ -1271,7 +1395,6 @@ const modeHandlers = {
 };
 function openModes(code?: string): void {
   buildModes(session, modeHandlers, code ? { code } : {});
-  show('menu', false);
   show('modes', true);
 }
 $('menu-modes').addEventListener('click', () => openModes());
@@ -1281,7 +1404,8 @@ $('lesson-exit').addEventListener('click', () => {
   hint = null;
   closeCoach();
   scene.setHintMarks(null);
-  startLevel(session.progress.lastLevel);
+  const target = session.continueTarget;
+  startLevel(target.kind === 'level' ? target.id : session.progress.lastLevel);
 });
 $('modes-close').addEventListener('click', () => show('modes', false));
 $('recipes-close').addEventListener('click', () => show('recipes', false));
@@ -1313,15 +1437,18 @@ $('btn-restart').addEventListener('click', () => session.restart());
 $('btn-place').addEventListener('click', () => scene.confirmPreview());
 window.addEventListener('keydown', (ev) => {
   if (ev.key === 'Escape') {
+    // The topmost first: a screen opened from another one lies above it.
     for (const id of [
-      'menu',
+      'fairbake',
       'settings',
       'timeline',
-      'fairbake',
+      'menu',
+      'records',
       'recipes',
       'bakery',
       'modes',
       'tutorials',
+      'home',
     ]) {
       if (!$(id).hidden) {
         show(id, false);
@@ -1348,24 +1475,28 @@ const sas: Record<string, unknown> = {
     bookmarks: session.history.bookmarks().length,
   }),
 };
-if (new URLSearchParams(location.search).has('e2e')) {
+const params = new URLSearchParams(location.search);
+if (params.has('e2e')) {
   sas.play = (cmd: PlacePlateCommand) => scene.playCommand(cmd);
   sas.debugStart = (patch: Partial<GameState>) => session.debugStart(patch);
   sas.point = (target: { cell: number } | { slot: number }) => scene.pagePoint(target);
 }
 (window as unknown as { __sas: unknown }).__sas = sas;
 updateHud(null);
-// A fresh profile is shown the lesson list once. Tests start with ?e2e=1 and skip it.
-if (
-  !new URLSearchParams(location.search).has('e2e') &&
+// A new player starts on the first lesson board, so the first tap is a move. A game under way opens
+// on its board; everyone else gets the home screen. Tests start with ?e2e=1, on the board,
+// unless they add &home=1.
+const story = (): void => showStory(session, session.pendingDialogue('before'), () => undefined);
+if (params.has('e2e') && !params.has('home')) {
+  if (session.state.moveNumber === 0) story();
+} else if (
+  !session.inProgress &&
   completedCount(session.progress) === 0 &&
   !session.progress.seenDialogue.includes('tut-offer')
 ) {
   session.markTutorialOffered();
-  openTutorials();
-}
-if (session.state.moveNumber === 0)
-  showStory(session, session.pendingDialogue('before'), () => undefined);
+  session.startTutorial(LESSONS[0]?.id ?? '');
+} else if (!session.inProgress) openHome();
 
 // Stores the game for offline play. The development server has no service worker.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

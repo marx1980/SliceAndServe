@@ -53,6 +53,11 @@ export const sfx = {
     tone(base * 1.25, 0.08, 0.15, 'triangle', 0.25);
     tone(base * 1.5, 0.16, 0.25, 'triangle', 0.25);
   },
+  /** A small bell as the cake reaches its order. */
+  serve(): void {
+    tone(1568, 0, 0.18, 'sine', 0.16);
+    tone(2349, 0.03, 0.3, 'sine', 0.1);
+  },
   win(): void {
     [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.3, 'triangle', 0.3));
   },

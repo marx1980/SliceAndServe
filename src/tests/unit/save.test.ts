@@ -27,12 +27,19 @@ describe('saves', () => {
   });
 
   it('progress only improves', () => {
-    let p = recordWin(defaultProgress(), 'L01', 9, { moves: false, mastery: false });
-    p = recordWin(p, 'L01', 12, { moves: true, mastery: false });
-    p = recordWin(p, 'L01', 11, { moves: false, mastery: true });
+    let p = recordWin(
+      defaultProgress(),
+      'L01',
+      { moves: 9, score: 500, streak: 2 },
+      { moves: false, mastery: false },
+    );
+    p = recordWin(p, 'L01', { moves: 12, score: 700, streak: 3 }, { moves: true, mastery: false });
+    p = recordWin(p, 'L01', { moves: 11, score: 600, streak: 1 }, { moves: false, mastery: true });
     expect(p.levels.L01).toEqual({
       completed: true,
       bestMoves: 9,
+      bestScore: 700,
+      bestStreak: 3,
       hatMoves: true,
       hatMastery: true,
     });
@@ -53,6 +60,8 @@ describe('saves', () => {
     expect(p?.levels.L01).toEqual({
       completed: true,
       bestMoves: 8,
+      bestScore: 0,
+      bestStreak: 0,
       hatMoves: true,
       hatMastery: false,
     });

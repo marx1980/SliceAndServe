@@ -23,5 +23,6 @@ See `plan.md` for the current task and decisions. Rules are specified in `00_RUL
 
 ## Notes
 - Tutorials: Menu > Tutorials (seven lessons). Content in `src/content/tutorials.ts`; a unit test replays every lesson in both tray models.
+- `?e2e=1` opens the board with test hooks and without the home screen; `?e2e=1&home=1` starts as a player does.
 - Rules live in framework-independent TypeScript under `src/game`. Phaser only renders.
-- The tray model (slot or batch) is a player setting; every level is verified in both.
+- The tray model (slot or batch; Settings > New plates) is a player setting; every level is verified in both.

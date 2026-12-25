@@ -4,7 +4,8 @@ import { FLAVORS, type FlavorDef } from '../../content/flavors';
 import { comboLabel } from '../../content/comboLabels';
 import { t } from '../../ui/strings';
 import { sfx } from '../../ui/sound';
-import { drawPlate } from '../rendering/plateRenderer';
+import { drawPlate, drawWedge } from '../rendering/plateRenderer';
+import { boardBeforeEvents, takeSlices } from '../rendering/replay';
 import { isLegal, previewMove } from '../rules/engine';
 import type { EngineResult, GameState } from '../model/types';
 
@@ -16,6 +17,8 @@ const TRAY_SIZES = [
   { radius: 34, gap: 18, foot: 14 },
   { radius: 30, gap: 12, foot: 10 },
 ] as const;
+/** How long a finished cake takes from the board to its order. */
+const SERVE_MS = 460;
 /** Sharper than this is not visible, and costs memory. */
 const MAX_RESOLUTION = 4;
 
@@ -37,6 +40,8 @@ export interface SceneHooks {
   onMove(result: EngineResult): void;
   /** False while a dialog, a text field or a focused button should get the key instead. */
   acceptsKey(ev: KeyboardEvent): boolean;
+  /** Called when a finished cake leaves the board, with its place on the page. */
+  onServe(cake: { flavor: number; x: number; y: number; size: number; ms: number }): void;
   /** Called when a game key is used, so the board takes the focus from the last clicked button. */
   onGameKey(): void;
 }
@@ -63,6 +68,15 @@ export class BoardScene extends Phaser.Scene {
   private pending: { slot: number; x: number; y: number; wasSelected: boolean } | null = null;
   private drag: { slot: number; x: number; y: number } | null = null;
   private fx: Phaser.GameObjects.GameObject[] = [];
+  private timers: Phaser.Time.TimerEvent[] = [];
+  /** What the board shows while a move plays out: the slices per cell. The state is already final. */
+  private view: (number[] | null)[] | null = null;
+  /** Size of the plate in a cell while it pops, 1 at rest. */
+  private readonly pops = new Map<number, number>();
+  /** The cursor ring helps keyboard play only, so it shows after a game key and goes with a tap. */
+  private keyboard = false;
+  /** How long the running effects take, in milliseconds. */
+  effectsMs = 0;
   private hint: HintMarks | null = null;
   private hintTexts: Phaser.GameObjects.Text[] = [];
   private picker: ((hit: { cell: number; slot: number }) => void) | null = null;
@@ -101,7 +115,7 @@ export class BoardScene extends Phaser.Scene {
       this.scale.refresh();
       return;
     }
-    this.clearFx();
+    this.stopEffects();
     this.setHintMarks(this.hint);
   }
 
@@ -116,8 +130,8 @@ export class BoardScene extends Phaser.Scene {
     this.pending = null;
     this.cursorCell = this.firstPlayable();
     this.computeLayout();
+    this.stopEffects();
     this.setHintMarks(null);
-    this.clearFx();
     this.render();
     this.notify();
   }
@@ -215,6 +229,11 @@ export class BoardScene extends Phaser.Scene {
     return a === 'off' ? 0 : a === 'fast' ? 0.5 : 1;
   }
 
+  /** The tray slot of the plate in hand. */
+  get inHand(): number | null {
+    return this.selectedSlot;
+  }
+
   // ---- input -------------------------------------------------------------------------------
 
   /** Routes the next taps to `fn` (for earned tools) instead of placing plates. */
@@ -237,6 +256,7 @@ export class BoardScene extends Phaser.Scene {
 
   private onDown(p: Phaser.Input.Pointer): void {
     sfx.unlock();
+    this.keyboard = false;
     if (this.session.state.status !== 'playing') return;
     const { x, y } = this.at(p);
     if (this.picker) {
@@ -264,7 +284,7 @@ export class BoardScene extends Phaser.Scene {
     if (!this.isEmptyLegal(this.selectedSlot, cell)) {
       this.previewCell = null;
     } else if (!this.session.settings.confirmPlacement || this.previewCell === cell) {
-      this.commit(this.selectedSlot, cell);
+      this.commit(this.selectedSlot, cell, true);
       return;
     } else {
       this.previewCell = cell;
@@ -322,8 +342,8 @@ export class BoardScene extends Phaser.Scene {
     if (s.status !== 'playing') return;
     const num = Number(key);
     if (num >= 1 && num <= s.tray.length && s.tray[num - 1]) {
-      this.selectedSlot = this.selectedSlot === num - 1 ? null : num - 1;
-      this.previewCell = null;
+      this.selectedSlot = num - 1;
+      this.previewCell = this.isEmptyLegal(num - 1, this.cursorCell) ? this.cursorCell : null;
     } else if (key === 'Escape') {
       this.selectedSlot = null;
       this.previewCell = null;
@@ -338,6 +358,7 @@ export class BoardScene extends Phaser.Scene {
       this.confirmPreview();
       return;
     } else return;
+    this.keyboard = true;
     this.hooks.onGameKey();
     this.render();
     this.notify();
@@ -363,11 +384,10 @@ export class BoardScene extends Phaser.Scene {
     return isLegal(s, cmd) && this.session.permits(cmd);
   }
 
-  /** Place the selected plate at the previewed (or keyboard-cursor) cell. */
+  /** Place the selected plate at the previewed cell. */
   confirmPreview(): void {
-    if (this.selectedSlot === null) return;
-    const cell = this.previewCell ?? this.cursorCell;
-    if (this.isEmptyLegal(this.selectedSlot, cell)) this.commit(this.selectedSlot, cell);
+    if (this.selectedSlot === null || this.previewCell === null) return;
+    this.commit(this.selectedSlot, this.previewCell, true);
   }
 
   cancelSelection(): void {
@@ -381,8 +401,9 @@ export class BoardScene extends Phaser.Scene {
   refresh(result?: EngineResult): void {
     this.selectedSlot = null;
     this.previewCell = null;
-    this.render();
+    this.stopEffects();
     if (result) this.playEffects(result);
+    this.render();
     this.notify();
   }
 
@@ -415,18 +436,23 @@ export class BoardScene extends Phaser.Scene {
     this.render();
   }
 
-  private commit(slot: number, cell: number): void {
+  /** Plays a move. With `keep` the next plate is in hand at once, so a move takes two taps. */
+  private commit(slot: number, cell: number, keep = false): void {
     const s = this.session.state;
     const result = this.session.place({
       slot,
       row: Math.floor(cell / s.columns),
       column: cell % s.columns,
     });
-    this.selectedSlot = null;
+    const { tray, status } = result.nextState;
+    const next = tray[slot] ? slot : tray.findIndex((p) => p !== null);
+    const goOn = keep && status === 'playing' && !this.session.tutorial;
+    this.selectedSlot = goOn && next >= 0 ? next : null;
     this.previewCell = null;
     this.cursorCell = cell;
-    this.render();
+    this.stopEffects();
     this.playEffects(result);
+    this.render();
     this.hooks.onMove(result);
     this.notify();
   }
@@ -473,7 +499,7 @@ export class BoardScene extends Phaser.Scene {
     }
 
     // Keyboard cursor (visible focus).
-    if (s.playable[this.cursorCell]) {
+    if (this.keyboard && s.playable[this.cursorCell]) {
       const x = x0 + (this.cursorCell % s.columns) * cs;
       const y = y0 + Math.floor(this.cursorCell / s.columns) * cs;
       g.lineStyle(3, 0x2d6cdf, 1);
@@ -481,10 +507,10 @@ export class BoardScene extends Phaser.Scene {
     }
 
     for (let i = 0; i < s.board.length; i++) {
-      const p = s.board[i];
-      if (!p) continue;
+      const slices = this.view ? this.view[i] : s.board[i]?.slices;
+      if (!slices) continue;
       const c = this.cellCenter(i);
-      drawPlate(g, c.x, c.y, plateR, p.slices, this.flavors);
+      drawPlate(g, c.x, c.y, plateR * (this.pops.get(i) ?? 1), slices, this.flavors);
     }
 
     // Tray.
@@ -605,93 +631,184 @@ export class BoardScene extends Phaser.Scene {
 
   // ---- effects (cosmetic only; state is already final) ------------------------------------
 
-  private clearFx(): void {
+  /** Drops all running effects, so the board shows the state as it is. */
+  private stopEffects(): void {
+    for (const timer of this.timers) timer.remove();
+    this.timers = [];
+    this.tweens.killAll();
     for (const o of this.fx) o.destroy();
     this.fx = [];
+    this.view = null;
+    this.pops.clear();
+    this.effectsMs = 0;
   }
 
+  private after(ms: number, fn: () => void): void {
+    if (ms <= 0) fn();
+    else this.timers.push(this.time.delayedCall(ms, fn));
+  }
+
+  /**
+   * Plays a move back on a copy of the board: slices travel one group after another, a full cake
+   * pops and holds, then leaves for its order.
+   */
   private playEffects(result: EngineResult): void {
     const k = this.speed();
     const { combo } = result.analysis;
     sfx.place();
     if (k === 0) {
-      if (result.analysis.cakesCompleted > 0) sfx.cake(combo);
+      if (result.analysis.cakesCompleted > 0) this.celebrate(combo);
+      this.playEnding(result, 0);
       return;
     }
-    let delay = 0;
+    const view = boardBeforeEvents(result);
+    this.view = view;
+    const placed = result.events.find((e) => e.type === 'placed');
+    if (placed?.type === 'placed') this.pop(placed.cell, 1.14, 1, 160 * k);
+
+    const travel = 210 * k;
+    /** When the slices that head for a cell have all arrived. */
+    const settled = new Map<number, number>();
+    let t = 60 * k;
+    let end = t;
+    let lastCake = 0;
+    let wave = 1;
     for (const e of result.events) {
+      if (e.type !== 'transfer' && e.type !== 'cake-complete') continue;
+      if (e.wave !== wave) {
+        wave = e.wave;
+        t = end;
+      }
       if (e.type === 'transfer') {
-        delay += 110 * k;
-        this.flyDot(e.fromCell, e.toCell, e.flavor, delay, 220 * k);
-        this.time.delayedCall(delay, () => sfx.transfer());
-      } else if (e.type === 'cake-complete') {
-        delay += 160 * k;
-        this.burst(e.cell, e.flavor, delay);
-        this.time.delayedCall(delay, () => sfx.cake(e.combo));
+        const start = Math.max(t, settled.get(e.fromCell) ?? 0);
+        const arrive = start + travel;
+        this.after(start, () => {
+          view[e.fromCell] = takeSlices(view[e.fromCell], e.flavor, e.count);
+          this.render();
+          this.flySlices(e.fromCell, e.toCell, e.flavor, e.count, travel);
+        });
+        this.after(arrive, () => {
+          view[e.toCell] = [
+            ...(view[e.toCell] ?? []),
+            ...Array<number>(e.count).fill(e.flavor),
+          ].sort((a, b) => a - b);
+          sfx.transfer();
+          this.render();
+        });
+        settled.set(e.toCell, Math.max(settled.get(e.toCell) ?? 0, arrive));
+        t = start + 90 * k;
+        end = Math.max(end, arrive);
+      } else {
+        const start = Math.max(t, settled.get(e.cell) ?? 0);
+        const leave = start + 380 * k;
+        this.after(start, () => {
+          this.celebrate(e.combo);
+          this.burst(e.cell, e.flavor);
+          this.pop(e.cell, 1.18, 1.06, 260 * k);
+        });
+        this.after(leave, () => {
+          view[e.cell] = null;
+          this.pops.delete(e.cell);
+          this.render();
+          this.hooks.onServe({
+            ...this.pagePoint({ cell: e.cell }),
+            flavor: e.flavor,
+            ms: SERVE_MS * k,
+          });
+        });
+        lastCake = start;
+        t = start + 120 * k;
+        end = Math.max(end, leave);
       }
     }
     const label = comboLabel(combo, this.lang);
-    if (label) this.popText(label, delay + 120 * k);
-    if (result.nextState.status === 'won') this.time.delayedCall(delay + 300 * k, () => sfx.win());
-    else if (result.nextState.status === 'lost') {
-      this.time.delayedCall(delay + 300 * k, () => sfx.lose());
-    }
+    if (label) this.after(lastCake + 100 * k, () => this.popText(label));
+    this.after(end, () => {
+      this.view = null;
+      this.render();
+    });
+    this.effectsMs = end + (result.analysis.cakesCompleted > 0 ? SERVE_MS * k : 0);
+    this.playEnding(result, this.effectsMs);
   }
 
-  private flyDot(from: number, to: number, flavor: number, delay: number, dur: number): void {
-    const a = this.cellCenter(from);
-    const b = this.cellCenter(to);
-    const color = this.flavors[flavor]?.color ?? 0xffffff;
-    const dot = this.add.circle(a.x, a.y, 7, color).setStrokeStyle(2, 0xffffff).setAlpha(0);
-    this.fx.push(dot);
-    this.tweens.add({
-      targets: dot,
-      x: b.x,
-      y: b.y,
-      alpha: { from: 1, to: 1 },
-      delay,
-      duration: dur,
-      ease: 'Sine.easeInOut',
-      onStart: () => dot.setAlpha(1),
-      onComplete: () => dot.destroy(),
+  private playEnding(result: EngineResult, ms: number): void {
+    if (result.nextState.status === 'won') this.after(ms, () => sfx.win());
+    else if (result.nextState.status === 'lost') this.after(ms, () => sfx.lose());
+  }
+
+  /** Sound and a short buzz for a finished cake. */
+  private celebrate(combo: number): void {
+    sfx.cake(combo);
+    if (this.session.settings.vibration) navigator.vibrate?.(20);
+  }
+
+  /** Lets the plate in a cell jump to `peak` times its size and settle at `rest`. */
+  private pop(cell: number, peak: number, rest: number, ms: number): void {
+    this.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: ms,
+      onUpdate: (tween) => {
+        const x = tween.getValue() ?? 1;
+        const size =
+          x < 0.4 ? 1 + (peak - 1) * (x / 0.4) : peak + (rest - peak) * ((x - 0.4) / 0.6);
+        this.pops.set(cell, size);
+        this.render();
+      },
     });
   }
 
-  private burst(cell: number, flavor: number, delay: number): void {
+  /** The slices keep the places on the way that they get on the plate where they land. */
+  private flySlices(from: number, to: number, flavor: number, count: number, ms: number): void {
+    const a = this.cellCenter(from);
+    const b = this.cellCenter(to);
+    const def = this.flavors[flavor];
+    if (!def) return;
+    const there = this.view?.[to] ?? [];
+    const first = there.filter((f) => f <= flavor).length;
+    const g = this.add.graphics({ x: a.x, y: a.y }).setDepth(3);
+    for (let i = 0; i < count; i++) drawWedge(g, 0, 0, this.layout.plateR, first + i, def);
+    this.fx.push(g);
+    this.tweens.add({
+      targets: g,
+      x: b.x,
+      y: b.y,
+      duration: ms,
+      ease: 'Sine.easeInOut',
+      onComplete: () => g.destroy(),
+    });
+  }
+
+  private burst(cell: number, flavor: number): void {
     const c = this.cellCenter(cell);
     const color = this.flavors[flavor]?.color ?? 0xffffff;
     const ring = this.add
       .circle(c.x, c.y, this.layout.plateR * 0.6, color, 0.5)
-      .setStrokeStyle(3, 0xffffff)
-      .setAlpha(0);
+      .setStrokeStyle(3, 0xffffff);
     this.fx.push(ring);
     this.tweens.add({
       targets: ring,
       scale: 1.9,
       alpha: { from: 0.9, to: 0 },
-      delay,
       duration: 380,
-      onStart: () => ring.setAlpha(0.9),
       onComplete: () => ring.destroy(),
     });
     for (let i = 0; i < 8; i++) {
       const ang = (i / 8) * Math.PI * 2;
-      const crumb = this.add.circle(c.x, c.y, 3, i % 2 ? 0xffd166 : color).setAlpha(0);
+      const crumb = this.add.circle(c.x, c.y, 3, i % 2 ? 0xffd166 : color);
       this.fx.push(crumb);
       this.tweens.add({
         targets: crumb,
         x: c.x + Math.cos(ang) * this.layout.cs * 0.7,
         y: c.y + Math.sin(ang) * this.layout.cs * 0.7,
-        delay,
         duration: 420,
-        onStart: () => crumb.setAlpha(1),
         alpha: 0,
         onComplete: () => crumb.destroy(),
       });
     }
   }
 
-  private popText(text: string, delay: number): void {
+  private popText(text: string): void {
     const { height } = this.layout;
     const label = this.add
       .text(LOGICAL_WIDTH / 2, height * 0.4, text, {
@@ -704,15 +821,13 @@ export class BoardScene extends Phaser.Scene {
       })
       .setResolution(this.resolution)
       .setOrigin(0.5)
-      .setAlpha(0);
+      .setDepth(4);
     this.fx.push(label);
     this.tweens.add({
       targets: label,
       alpha: { from: 1, to: 0 },
       y: label.y - 30,
-      delay,
       duration: 900,
-      onStart: () => label.setAlpha(1),
       onComplete: () => label.destroy(),
     });
   }

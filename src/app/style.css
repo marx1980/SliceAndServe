@@ -193,24 +193,49 @@ body {
   margin: 0;
   font-size: 1.2rem;
 }
+/* Only the content scrolls, so the title and Close stay in view. The padding leaves room for the
+   focus outline. */
+.scroll {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+  margin: -6px;
+  padding: 6px;
+}
 #level-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  grid-auto-rows: 1fr;
   gap: 8px;
 }
 .level-btn {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 2px;
+  gap: 4px;
+  padding: 8px;
+  font-size: 0.9rem;
+  line-height: 1.2;
   text-align: left;
 }
-.level-btn .num {
-  font-size: 1.3rem;
+.level-btn.next {
+  border-color: var(--accent);
 }
 .level-btn .hats {
   color: #c98a00;
-  letter-spacing: 2px;
+  letter-spacing: 1px;
+}
+/* The stars and the best number of moves share the last line. */
+.level-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px;
+  width: 100%;
+  margin-top: auto;
+  font-size: 0.8rem;
+  font-weight: 400;
+  white-space: nowrap;
 }
 .row {
   display: flex;
@@ -228,11 +253,13 @@ body {
 .seg button {
   flex: 1;
   min-height: 44px;
+  padding-inline: 4px;
   border: 2px solid var(--edge);
   border-radius: 10px;
   background: var(--panel);
   color: var(--ink);
   font: inherit;
+  font-size: clamp(0.85rem, 4.4vw, 1rem);
   cursor: pointer;
 }
 .seg button[aria-pressed='true'] {
@@ -473,17 +500,33 @@ input[type='range'] {
   margin: 8px 0 4px;
   font-size: 0.95rem;
 }
+.stamps {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+  gap: 8px;
+}
 .stamp {
-  padding: 4px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 92px;
+  padding: 8px 4px;
   border: 2px dashed var(--edge);
-  border-radius: 10px;
-  font-size: 0.85rem;
-  opacity: 0.55;
+  border-radius: 12px;
+  font-size: 0.8rem;
+  line-height: 1.2;
+  text-align: center;
+  color: #7b6a4d;
 }
 .stamp.got {
   border-style: solid;
-  opacity: 1;
-  background: var(--panel);
+  color: inherit;
+}
+.stamp svg {
+  width: 56px;
+  height: 49px;
 }
 #bakery-body {
   display: grid;
@@ -491,7 +534,7 @@ input[type='range'] {
 }
 .area {
   display: grid;
-  grid-template-columns: 32px 1fr auto;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
   padding: 8px;
@@ -561,4 +604,184 @@ input[type='range'] {
 }
 #lesson[hidden] {
   display: none;
+}
+
+/* Home: fills the screen, and the picture takes the height that is left. */
+#home {
+  outline: none;
+  background: var(--bg);
+  padding: 0;
+}
+.home {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 560px;
+  height: 100%;
+  overflow: auto;
+  padding: calc(8px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom));
+}
+.home > * {
+  flex: none;
+}
+.home-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.home-head h1 {
+  flex: 1;
+  margin: 0;
+  font-size: 1.3rem;
+}
+#home-hats {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.home-art {
+  flex: 1 1 96px;
+  min-height: 96px;
+  position: relative;
+}
+.home-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.home .btn {
+  background: var(--panel);
+}
+.home .btn.primary {
+  background: var(--accent);
+}
+#home-continue {
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3em;
+  font-size: 1.05rem;
+}
+#home-continue-label::after {
+  content: ' ·';
+}
+#home-continue-label {
+  font-size: inherit;
+  white-space: nowrap;
+}
+#home-daily {
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+}
+#home-daily strong {
+  font-weight: inherit;
+}
+#home-daily small {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+#home-daily-state {
+  font-variant-numeric: tabular-nums;
+}
+.home-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.home-grid .btn {
+  padding-inline: 4px;
+}
+
+/* A name with its count over a bar */
+.progress > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+.bar {
+  height: 8px;
+  border-radius: 4px;
+  background: #e8dcc3;
+  overflow: hidden;
+}
+.bar i {
+  display: block;
+  height: 100%;
+  background: var(--good);
+}
+
+/* What a win earned */
+#result-reward {
+  display: flex;
+  gap: 8px;
+}
+.reward {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px;
+  border: 2px solid var(--edge);
+  border-radius: 12px;
+  line-height: 1.2;
+  text-align: center;
+}
+.reward .art {
+  display: grid;
+  place-items: center;
+  height: 56px;
+  font-size: 40px;
+  line-height: 1;
+}
+.reward .art svg {
+  width: 64px;
+  height: 56px;
+}
+.rows > div dd.note {
+  margin-left: auto;
+  color: var(--good);
+  font-weight: 600;
+}
+#result-actions.three .btn:not(.primary) {
+  flex: 1 1 0;
+}
+
+/* A finished cake on its way to its order */
+.flying {
+  position: fixed;
+  z-index: 5;
+  pointer-events: none;
+}
+.flying svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.order.bump {
+  animation: bump 0.3s ease-out;
+}
+@keyframes bump {
+  40% {
+    transform: scale(1.14);
+  }
+}
+
+/* On short screens a hint takes the place of the tools, so the board keeps its size. */
+@media (max-height: 700px) {
+  #tools:has(+ #coach:not([hidden])) {
+    display: none;
+  }
 }
