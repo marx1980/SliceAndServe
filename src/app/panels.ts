@@ -19,18 +19,20 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return e;
 }
 
-/** `score` adds the running total to a score goal, which nothing else on the board shows. */
-export function goalLabel(lang: 'en' | 'hr', goal: MasteryGoal, score?: number): string {
+/** `now` adds the running value to the goals that have one. */
+export function goalLabel(
+  lang: 'en' | 'hr',
+  goal: MasteryGoal,
+  now?: { score: number; streak: number },
+): string {
   const L = (k: string): string => t(lang, k);
   switch (goal.kind) {
-    case 'chain':
-      return `${L('goalChain')} ${goal.depth}`;
+    case 'streak':
+      return `${L('streak')} ${now ? `${now.streak}/` : ''}${goal.length}`;
     case 'score':
-      return `${L('goalScore')} ${score === undefined ? '' : `${score}/`}${goal.points}`;
+      return `${L('score')} ${now ? `${now.score}/` : ''}${goal.points}`;
     case 'tidy':
       return `${L('goalTidy')} ${goal.minEmpty}`;
-    case 'no-tools':
-      return L('goalNoTools');
   }
 }
 

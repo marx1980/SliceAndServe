@@ -150,15 +150,15 @@ Display a concise promise:
 - Converting a failed board into a Rescue challenge is available from the result screen (Phase 6).
 
 ## Phase 5 implementation notes
-- **Hats**: one for winning, one for finishing within the move target, one for the level's mastery goal. Mastery never blocks progress. Goal kinds: chain depth, score, free spaces kept after every move, and no tools.
+- **Hats**: one for winning, one for finishing within the move target, one for the level's mastery goal. Mastery never blocks progress. Goal kinds: serving streak, score, and free spaces kept after every move.
 - **Move targets** are the best known winning line in the slower tray model plus 3. Best known is the shortest of the solver's line and the shortest winning game found by the simulation agents; lines are stored and replayed by a test.
-- **Mastery goals** are chosen by `npm run mastery`, which only keeps a goal that ordinary play reaches in at least 10% of won games in both tray models, and stores a replayable witness line per model. A test replays every witness.
+- **Mastery goals** are chosen by `npm run mastery`, which only keeps a goal that the ordinary agent reaches in 12% to 55% of its won games in both tray models, and stores a replayable witness line per model. A test replays every witness.
 - **Suspend and resume**: the whole timeline (commands, branches, bookmarks, cursor) is saved after each stable change, per level, and restored by replaying with the real engine. A save made for a different level definition or tray model is discarded and the level starts fresh.
 - Saves are versioned: settings and progress are version 2, with migrations from version 1. Export and import cover settings, progress and suspended puzzles.
 - Dialogue is optional, short, skippable per set and globally.
 
 ## Phase 6 implementation notes
-- **Daily Bake**: `src/content/modes.json` holds the pool. The local date selects an entry by a fixed weekday-to-tier schedule, so every device gets the same puzzle without a server. Missed days stay playable for seven days. Every entry has a replayable winning line in both tray models. Scores are moves, best chain and lowest peak plate count; there is no ranking.
+- **Daily Bake**: `src/content/modes.json` holds the pool. The local date selects an entry by a fixed weekday-to-tier schedule, so every device gets the same puzzle without a server. Missed days stay playable for seven days. Every entry has a replayable winning line in both tray models. Scores are moves, best serving streak and lowest peak plate count; there is no ranking.
 - **Endless Service**: stage rules are `endlessRules(stage)`. The order asks for fewer cakes than the supply makes. Each generated stage is checked in both tray models before it is shown, and a seed without a winning line is replaced by the next variant. Failing removes nothing: undo and restart are free, best stage and score are kept, and the run resumes after a reload.
 - **Zen Kitchen**: no score display, no hats, no failure analysis. A stuck board is neutral; undo is free as everywhere.
 - **Rescue Kitchen**: boards are fixed layouts. Conversion walks the failed line back to the latest position the solver can win from. Codes start `SSR1:` and are validated (sizes, cells, slices, orders) before use; a solver check reports Solvable, No route or Not decided for the current tray model.
@@ -167,7 +167,7 @@ Display a concise promise:
 - No timers, no required tools, no changed sequences after a failure.
 
 ## Phase 6.1 implementation notes
-- **Tutorials**: six short lessons on fixed boards. The engine, previews and tools are the real ones; a lesson only restricts which command is accepted next. Lessons can be skipped (Exit) and replayed, and fresh profiles are offered the list once. Prompts are single imperative labels.
+- **Tutorials**: seven short lessons on fixed boards. The engine, previews and tools are the real ones; a lesson only restricts which command is accepted next. Lessons can be skipped (Exit) and replayed, and fresh profiles are offered the list once. Prompts are single imperative labels.
 - **Failure analysis with tools**: the search ignores tools, so a lost line that used them is still analysed; the boundary it reports is one place where the tool-free route closed.
 - **Shortest lines**: `movesLowerBound` counts cakes still needed, slices on the board and the largest remaining plates. It never overestimates, so a proven line is a true minimum; `?` in receipts means the search ran out of budget.
 - **Separate tools in Pass-the-Cake**: the engine keeps one inventory; per-player pools are derived from the timeline and always sum to it.

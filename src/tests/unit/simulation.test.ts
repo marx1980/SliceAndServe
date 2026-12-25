@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../../content/levels';
 import { AGENTS } from '../../game/simulation/agents/agents';
-import { playGame, runBatch, summarize } from '../../game/simulation/play';
+import { playGame, runBatch, summarize, type Summary } from '../../game/simulation/play';
 import { checkBalance } from '../../game/simulation/balance';
 import { createInitialState } from '../../game/generation/expand';
 import { shortestLine } from '../../game/analysis/solver';
@@ -39,6 +39,34 @@ describe('simulation', () => {
     expect(failures[0]).toMatchObject({ level: 'L01', agent: 'random', metric: 'winRate' });
   });
 
+  it('reports losses by plate supply, free hats, shallow play and a flat campaign', () => {
+    const ids = LEVELS.map((l) => l.id);
+    const base = summarize('L11', 'human-error', 'slot', [], 0);
+    const row = (over: Partial<Summary>): Summary => ({
+      ...base,
+      runs: 300,
+      winRate: 0.8,
+      winRateLow: 0.75,
+      winRateHigh: 0.84,
+      fullBoardLossRate: 1,
+      goalRate: 0.3,
+      ...over,
+    });
+    const last = { level: 'L30', winRate: 0.7, winRateLow: 0.65, winRateHigh: 0.75 };
+    const good = [
+      row({}),
+      row(last),
+      row({ agent: 'one-move', winRate: 0.8 }),
+      row({ agent: 'two-move', winRate: 1 }),
+    ];
+    const metrics = (s: Summary[]): string[] => checkBalance(s, ids).map((f) => f.metric);
+    expect(metrics(good)).toEqual([]);
+    expect(metrics([row({ fullBoardLossRate: 0.1 })])).toEqual(['fullBoardLossRate']);
+    expect(metrics([row({ goalRate: 1 })])).toEqual(['goalRate']);
+    expect(metrics([good[2]!, row({ agent: 'two-move', winRate: 0.85 })])).toEqual(['winRateGain']);
+    expect(metrics([row({}), row({ ...last, winRate: 0.8 })])).toEqual(['winRateHigh']);
+  });
+
   it('the solver agent wins every level in both tray modes', { timeout: 180_000 }, () => {
     for (const l of LEVELS)
       for (const mode of ['slot', 'batch'] as const)
@@ -46,7 +74,9 @@ describe('simulation', () => {
   });
 
   it('shortestLine returns a replayable winning line', () => {
-    const s = createInitialState(level, { trayMode: 'slot' });
+    // A fixed board that the search proves quickly, so a retuned level 1 cannot slow the test.
+    const board = { ...level, generation: { ...level.generation, seed: 'L01-a' } };
+    const s = createInitialState(board, { trayMode: 'slot' });
     const r = shortestLine(s);
     expect(r.proven).toBe(true);
     let t = s;

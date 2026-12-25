@@ -61,6 +61,8 @@ export interface GameState {
   readonly orderProgress: readonly OrderProgress[];
   readonly completedCakes: readonly number[];
   readonly score: number;
+  /** Cakes served on back-to-back moves: how many moves in a row, up to now, completed a cake. */
+  readonly streak: number;
   readonly moveNumber: number;
   readonly status: GameStatus;
   /** Tools the level allows; empty means no tools and no energy. */
@@ -106,12 +108,12 @@ export type GameEvent =
   | {
       type: 'cake-complete';
       wave: number;
-      depth: number;
+      /** Score multiplier: chain depth plus the streak before this move. */
+      combo: number;
       plateId: string;
       flavor: number;
       cell: number;
     }
-  | { type: 'chain'; depth: number }
   | { type: 'tray-refill'; slots: number[] }
   | { type: 'order-progress'; index: number; progress: OrderProgress }
   | { type: 'tool'; tool: ToolId | 'grant'; detail?: number }
@@ -120,6 +122,8 @@ export type GameEvent =
 export interface MoveAnalysis {
   readonly cakesCompleted: number;
   readonly chainDepth: number;
+  /** Highest score multiplier of the move, 0 when no cake was completed. */
+  readonly combo: number;
   readonly transfers: number;
   /** Cells emptied by clearing or completion during this move (the placed cell is not counted). */
   readonly spacesFreed: number;
@@ -183,7 +187,6 @@ export interface LevelDefinition {
 
 /** Level-specific mastery goal for the third chef hat. */
 export type MasteryGoal =
-  | { readonly kind: 'chain'; readonly depth: number }
+  | { readonly kind: 'streak'; readonly length: number }
   | { readonly kind: 'score'; readonly points: number }
-  | { readonly kind: 'tidy'; readonly minEmpty: number }
-  | { readonly kind: 'no-tools' };
+  | { readonly kind: 'tidy'; readonly minEmpty: number };

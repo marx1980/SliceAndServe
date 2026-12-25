@@ -100,6 +100,22 @@ export const LESSONS: readonly Lesson[] = [
     ],
     steps: [place(0, 0, 1), place(1, 2, 1)],
   }),
+  lesson('streak', 'lessonStreak', {
+    rows: 3,
+    columns: 3,
+    board: [
+      [0, 0, [S, S, S]],
+      [0, 2, [C, C, C]],
+      [2, 1, [Lm, Lm, Lm]],
+    ],
+    tray: [
+      [S, S, S],
+      [C, C, C],
+      [Lm, Lm, Lm],
+    ],
+    orders: [{ kind: 'complete-any', count: 3 }],
+    steps: [place(0, 1, 0), place(1, 1, 2), place(2, 2, 0)],
+  }),
   lesson('chain', 'lessonChain', {
     rows: 3,
     columns: 3,

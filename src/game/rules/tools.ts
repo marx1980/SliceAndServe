@@ -11,6 +11,7 @@ import { IllegalMoveError, neighborCells, settle, type WorkPlate } from './engin
 const EMPTY_ANALYSIS = {
   cakesCompleted: 0,
   chainDepth: 0,
+  combo: 0,
   transfers: 0,
   spacesFreed: 0,
   interactingCells: [] as number[],
@@ -142,10 +143,10 @@ export function applyTool(state: GameState, cmd: ToolCommand): EngineResult {
     dst.slices.push(cmd.flavor);
     dst.slices.sort((x, y) => x - y);
     if (src.slices.length === 0) board[cmd.from] = null;
-    return settle(base, board, state.tray.slice(), state.queueIndex, cmd.to, events, 1);
+    return settle(base, board, state.tray.slice(), state.queueIndex, cmd.to, events, true);
   }
   // Oven mitt: move a plate to a free cell and let it settle there.
   board[cmd.to] = board[cmd.from] ?? null;
   board[cmd.from] = null;
-  return settle(base, board, state.tray.slice(), state.queueIndex, cmd.to, events, 1);
+  return settle(base, board, state.tray.slice(), state.queueIndex, cmd.to, events, true);
 }

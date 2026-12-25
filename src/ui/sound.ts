@@ -47,8 +47,8 @@ export const sfx = {
   transfer(): void {
     tone(520, 0, 0.08, 'sine', 0.15);
   },
-  cake(depth: number): void {
-    const base = 523 * Math.pow(1.122, Math.min(depth, 6) - 1);
+  cake(combo: number): void {
+    const base = 523 * Math.pow(1.122, Math.min(combo, 6) - 1);
     tone(base, 0, 0.15, 'triangle', 0.25);
     tone(base * 1.25, 0.08, 0.15, 'triangle', 0.25);
     tone(base * 1.5, 0.16, 0.25, 'triangle', 0.25);

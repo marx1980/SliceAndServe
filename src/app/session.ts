@@ -319,14 +319,19 @@ export class GameSession {
     return out;
   }
 
-  /** What a winning timeline looked like, for mode scoring: moves, score, best chain, peak occupancy. */
-  winStats(): { moves: number; score: number; chain: number; peak: number } {
+  /** Longest serving streak on the way to the cursor. */
+  bestStreak(): number {
+    return Math.max(...this.history.statesToCursor().map((s) => s.streak));
+  }
+
+  /** What a winning timeline looked like, for mode scoring: moves, score, best streak, peak occupancy. */
+  winStats(): { moves: number; score: number; streak: number; peak: number } {
     const o = playOutcome(this.level, this.state.ruleset.trayMode, this.history.moves);
     const cells = this.state.playable.filter(Boolean).length;
     return {
       moves: this.state.moveNumber,
       score: o.score,
-      chain: o.maxChain,
+      streak: o.maxStreak,
       peak: cells - o.minEmpty,
     };
   }

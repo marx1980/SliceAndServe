@@ -99,7 +99,7 @@ export function buildModes(
     b.dataset.day = key;
     b.addEventListener('click', () => h.start(level, 'daily'));
     days.appendChild(b);
-    if (r?.completed) b.title = `${r.bestMoves} · ${r.bestChain} · ${r.lowPeak}`;
+    if (r?.completed) b.title = `${r.bestMoves} · ${r.bestStreak} · ${r.lowPeak}`;
   }
   daily.appendChild(days);
 

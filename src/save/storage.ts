@@ -37,7 +37,7 @@ export interface ModeResult {
   completed: boolean;
   bestMoves: number;
   bestScore: number;
-  bestChain: number;
+  bestStreak: number;
   /** Lowest peak number of occupied cells in a winning run. */
   lowPeak: number;
 }
@@ -183,7 +183,7 @@ function migrateModes(raw: unknown): ModeProgress {
         completed: v.completed === true,
         bestMoves: n(v.bestMoves),
         bestScore: n(v.bestScore),
-        bestChain: n(v.bestChain),
+        bestStreak: n(v.bestStreak),
         lowPeak: n(v.lowPeak),
       };
     }
@@ -309,7 +309,7 @@ export function recordWin(
 export function recordModeWin(
   p: Progress,
   id: string,
-  r: { moves: number; score: number; chain: number; peak: number },
+  r: { moves: number; score: number; streak: number; peak: number },
 ): Progress {
   const prev = p.modes.results[id];
   const better = (a: number, b: number, low: boolean): number =>
@@ -324,7 +324,7 @@ export function recordModeWin(
           completed: true,
           bestMoves: better(prev?.bestMoves ?? 0, r.moves, true),
           bestScore: Math.max(prev?.bestScore ?? 0, r.score),
-          bestChain: Math.max(prev?.bestChain ?? 0, r.chain),
+          bestStreak: Math.max(prev?.bestStreak ?? 0, r.streak),
           lowPeak: better(prev?.lowPeak ?? 0, r.peak, true),
         },
       },

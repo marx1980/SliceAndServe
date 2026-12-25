@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import type { GameSession } from '../../app/session';
 import { FLAVORS, type FlavorDef } from '../../content/flavors';
-import { chainLabel } from '../../content/chainLabels';
+import { comboLabel } from '../../content/comboLabels';
 import { t } from '../../ui/strings';
 import { sfx } from '../../ui/sound';
 import { drawPlate } from '../rendering/plateRenderer';
@@ -612,10 +612,10 @@ export class BoardScene extends Phaser.Scene {
 
   private playEffects(result: EngineResult): void {
     const k = this.speed();
-    const maxDepth = result.analysis.chainDepth;
+    const { combo } = result.analysis;
     sfx.place();
     if (k === 0) {
-      if (result.analysis.cakesCompleted > 0) sfx.cake(maxDepth);
+      if (result.analysis.cakesCompleted > 0) sfx.cake(combo);
       return;
     }
     let delay = 0;
@@ -627,10 +627,10 @@ export class BoardScene extends Phaser.Scene {
       } else if (e.type === 'cake-complete') {
         delay += 160 * k;
         this.burst(e.cell, e.flavor, delay);
-        this.time.delayedCall(delay, () => sfx.cake(e.depth));
+        this.time.delayedCall(delay, () => sfx.cake(e.combo));
       }
     }
-    const label = chainLabel(maxDepth, this.lang);
+    const label = comboLabel(combo, this.lang);
     if (label) this.popText(label, delay + 120 * k);
     if (result.nextState.status === 'won') this.time.delayedCall(delay + 300 * k, () => sfx.win());
     else if (result.nextState.status === 'lost') {

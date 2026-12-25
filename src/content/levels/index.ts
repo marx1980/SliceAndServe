@@ -3,7 +3,7 @@ import campaign from './campaign.json';
 import masteryData from '../mastery.json';
 import targetData from '../targets.json';
 
-/** Phase 2 vertical-slice levels. Every level is verified solvable in both tray modes (see verify-levels). */
+/** The first three levels. Every level is verified solvable in both tray modes (see verify-levels). */
 const BASE: readonly LevelDefinition[] = [
   {
     schemaVersion: 1,
@@ -14,7 +14,7 @@ const BASE: readonly LevelDefinition[] = [
     cakeSize: 6,
     flavors: ['strawberry', 'chocolate', 'lemon'],
     generation: {
-      seed: 'L01-a',
+      seed: 'L01-e1',
       cakesPerFlavor: [3, 3, 3],
       startingPlates: 2,
       minSlices: 2,
@@ -33,7 +33,7 @@ const BASE: readonly LevelDefinition[] = [
     cakeSize: 6,
     flavors: ['strawberry', 'chocolate', 'lemon'],
     generation: {
-      seed: 'L02-b',
+      seed: 'L02-s',
       cakesPerFlavor: [4, 3, 3],
       startingPlates: 2,
       minSlices: 2,
@@ -52,9 +52,9 @@ const BASE: readonly LevelDefinition[] = [
     cakeSize: 6,
     flavors: ['strawberry', 'chocolate', 'lemon', 'pistachio'],
     generation: {
-      seed: 'L03-b',
-      cakesPerFlavor: [3, 3, 3, 3],
-      startingPlates: 3,
+      seed: 'L03-l2',
+      cakesPerFlavor: [4, 4, 4, 4],
+      startingPlates: 2,
       minSlices: 2,
       maxSlices: 4,
       maxFlavorsPerPlate: 3,
@@ -62,49 +62,11 @@ const BASE: readonly LevelDefinition[] = [
     orders: [{ kind: 'complete-distinct', count: 2 }],
     moveTarget: 15,
   },
-  {
-    schemaVersion: 1,
-    id: 'L04',
-    title: 'Birthday Party',
-    rows: 4,
-    columns: 4,
-    cakeSize: 6,
-    flavors: ['strawberry', 'chocolate', 'lemon', 'pistachio'],
-    generation: {
-      seed: 'L04-b',
-      cakesPerFlavor: [3, 3, 3, 3],
-      startingPlates: 4,
-      minSlices: 2,
-      maxSlices: 4,
-      maxFlavorsPerPlate: 3,
-    },
-    orders: [{ kind: 'complete-any', count: 6 }],
-    moveTarget: 23,
-  },
-  {
-    schemaVersion: 1,
-    id: 'L05',
-    title: 'Festival',
-    rows: 4,
-    columns: 4,
-    cakeSize: 6,
-    flavors: ['strawberry', 'chocolate', 'lemon', 'pistachio', 'blueberry'],
-    generation: {
-      seed: 'L05-a',
-      cakesPerFlavor: [2, 2, 2, 2, 2],
-      startingPlates: 5,
-      minSlices: 2,
-      maxSlices: 4,
-      maxFlavorsPerPlate: 3,
-    },
-    orders: [{ kind: 'complete-distinct', count: 4 }],
-    moveTarget: 17,
-  },
 ];
 
-const mastery = masteryData as Record<string, { goal: MasteryGoal }>;
+const mastery = masteryData as unknown as Record<string, { goal: MasteryGoal }>;
 
-/** Slice levels L01-L05 are hand authored; L06-L30 come from the tuned campaign data. */
+/** L01 to L03 are hand authored; L04 to L30 come from the tuned campaign data. */
 export const LEVELS: readonly LevelDefinition[] = [...BASE, ...(campaign as LevelDefinition[])].map(
   (l) => ({
     ...l,

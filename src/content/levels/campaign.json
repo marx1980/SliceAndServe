@@ -1,16 +1,16 @@
 [
   {
     "schemaVersion": 1,
-    "id": "L06",
-    "title": "Double Batch",
-    "rows": 4,
-    "columns": 5,
+    "id": "L04",
+    "title": "Birthday Party",
+    "rows": 3,
+    "columns": 4,
     "cakeSize": 6,
     "flavors": ["strawberry", "chocolate", "lemon", "pistachio"],
     "generation": {
-      "seed": "L06-b",
+      "seed": "L04-g",
       "cakesPerFlavor": [3, 3, 3, 3],
-      "startingPlates": 5,
+      "startingPlates": 4,
       "minSlices": 2,
       "maxSlices": 4,
       "maxFlavorsPerPlate": 3
@@ -18,7 +18,59 @@
     "orders": [
       {
         "kind": "complete-any",
-        "count": 8
+        "count": 4
+      }
+    ],
+    "moveTarget": 99,
+    "allowedTools": []
+  },
+  {
+    "schemaVersion": 1,
+    "id": "L05",
+    "title": "Festival",
+    "rows": 4,
+    "columns": 4,
+    "mask": [".###", "####", "####", "###."],
+    "cakeSize": 6,
+    "flavors": ["strawberry", "chocolate", "lemon", "pistachio", "blueberry"],
+    "generation": {
+      "seed": "L05-d",
+      "cakesPerFlavor": [3, 3, 3, 3, 3],
+      "startingPlates": 5,
+      "minSlices": 2,
+      "maxSlices": 4,
+      "maxFlavorsPerPlate": 3
+    },
+    "orders": [
+      {
+        "kind": "complete-distinct",
+        "count": 4
+      }
+    ],
+    "moveTarget": 99,
+    "allowedTools": []
+  },
+  {
+    "schemaVersion": 1,
+    "id": "L06",
+    "title": "Double Batch",
+    "rows": 5,
+    "columns": 4,
+    "mask": ["####", ".##.", ".##.", ".##.", "####"],
+    "cakeSize": 6,
+    "flavors": ["strawberry", "chocolate", "lemon", "pistachio"],
+    "generation": {
+      "seed": "L06-c",
+      "cakesPerFlavor": [6, 6, 6, 6],
+      "startingPlates": 4,
+      "minSlices": 2,
+      "maxSlices": 4,
+      "maxFlavorsPerPlate": 3
+    },
+    "orders": [
+      {
+        "kind": "complete-any",
+        "count": 11
       }
     ],
     "moveTarget": 99,
@@ -30,12 +82,13 @@
     "title": "Rush Hour",
     "rows": 4,
     "columns": 4,
+    "mask": [".###", "####", "####", "####"],
     "cakeSize": 6,
-    "flavors": ["strawberry", "chocolate", "lemon", "pistachio"],
+    "flavors": ["strawberry", "chocolate", "lemon", "pistachio", "blueberry"],
     "generation": {
-      "seed": "L07-b",
-      "cakesPerFlavor": [3, 3, 3, 3],
-      "startingPlates": 5,
+      "seed": "L07-11",
+      "cakesPerFlavor": [4, 4, 4, 4, 4],
+      "startingPlates": 4,
       "minSlices": 2,
       "maxSlices": 4,
       "maxFlavorsPerPlate": 3
@@ -53,7 +106,7 @@
       },
       {
         "kind": "complete-any",
-        "count": 1
+        "count": 7
       }
     ],
     "moveTarget": 99,
@@ -64,13 +117,13 @@
     "id": "L08",
     "title": "Plus Plate",
     "rows": 4,
-    "columns": 5,
-    "mask": [".###.", "#####", "#####", ".###."],
+    "columns": 4,
+    "mask": [".##.", "####", "####", ".##."],
     "cakeSize": 6,
     "flavors": ["strawberry", "chocolate", "lemon", "pistachio"],
     "generation": {
-      "seed": "L08-h",
-      "cakesPerFlavor": [3, 3, 3, 3],
+      "seed": "L08-d",
+      "cakesPerFlavor": [5, 5, 5, 5],
       "startingPlates": 4,
       "minSlices": 2,
       "maxSlices": 4,
@@ -79,7 +132,7 @@
     "orders": [
       {
         "kind": "complete-any",
-        "count": 8
+        "count": 9
       }
     ],
     "moveTarget": 99,
@@ -89,39 +142,14 @@
     "schemaVersion": 1,
     "id": "L09",
     "title": "Rainbow Tray",
-    "rows": 4,
+    "rows": 3,
     "columns": 5,
     "cakeSize": 6,
     "flavors": ["strawberry", "chocolate", "lemon", "pistachio", "blueberry"],
     "generation": {
-      "seed": "L09-j",
-      "cakesPerFlavor": [2, 2, 2, 2, 2],
-      "startingPlates": 5,
-      "minSlices": 2,
-      "maxSlices": 4,
-      "maxFlavorsPerPlate": 3
-    },
-    "orders": [
-      {
-        "kind": "complete-distinct",
-        "count": 4
-      }
-    ],
-    "moveTarget": 99,
-    "allowedTools": ["server", "mitt"]
-  },
-  {
-    "schemaVersion": 1,
-    "id": "L10",
-    "title": "Sunday Special",
-    "rows": 4,
-    "columns": 5,
-    "cakeSize": 6,
-    "flavors": ["strawberry", "chocolate", "lemon", "pistachio"],
-    "generation": {
-      "seed": "L10-a",
-      "cakesPerFlavor": [3, 3, 3, 3],
-      "startingPlates": 5,
+      "seed": "L09-e",
+      "cakesPerFlavor": [4, 4, 4, 4, 4],
+      "startingPlates": 4,
       "minSlices": 2,
       "maxSlices": 4,
       "maxFlavorsPerPlate": 3
@@ -133,7 +161,37 @@
       },
       {
         "kind": "complete-any",
-        "count": 7
+        "count": 10
+      }
+    ],
+    "moveTarget": 99,
+    "allowedTools": ["server", "mitt"]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "L10",
+    "title": "Sunday Special",
+    "rows": 4,
+    "columns": 5,
+    "mask": [".###.", "#####", ".####", "..##."],
+    "cakeSize": 6,
+    "flavors": ["strawberry", "chocolate", "lemon", "pistachio", "blueberry"],
+    "generation": {
+      "seed": "L10-1",
+      "cakesPerFlavor": [4, 4, 4, 4, 4],
+      "startingPlates": 4,
+      "minSlices": 2,
+      "maxSlices": 4,
+      "maxFlavorsPerPlate": 3
+    },
+    "orders": [
+      {
+        "kind": "complete-distinct",
+        "count": 4
+      },
+      {
+        "kind": "complete-any",
+        "count": 8
       }
     ],
     "moveTarget": 99,
@@ -144,13 +202,14 @@
     "id": "L11",
     "title": "Lunch Crowd",
     "rows": 4,
-    "columns": 4,
+    "columns": 5,
+    "mask": ["#####", "#####", ".##..", ".##.."],
     "cakeSize": 6,
     "flavors": ["strawberry", "chocolate", "lemon", "pistachio", "blueberry"],
     "generation": {
-      "seed": "L11-d",
-      "cakesPerFlavor": [3, 3, 2, 2, 2],
-      "startingPlates": 5,
+      "seed": "L11-9",
+      "cakesPerFlavor": [3, 3, 3, 3, 3],
+      "startingPlates": 4,
       "minSlices": 2,
       "maxSlices": 4,
       "maxFlavorsPerPlate": 3
@@ -168,14 +227,13 @@
     "schemaVersion": 1,
     "id": "L12",
     "title": "Quiet Afternoon",
-    "rows": 5,
-    "columns": 5,
-    "mask": ["#####", "#####", "#####", ".###.", "..#.."],
+    "rows": 4,
+    "columns": 4,
     "cakeSize": 6,
-    "flavors": ["strawberry", "chocolate", "lemon", "pistachio"],
+    "flavors": ["strawberry", "chocolate", "lemon", "pistachio", "blueberry"],
     "generation": {
-      "seed": "L12-c",
-      "cakesPerFlavor": [3, 3, 3, 3],
+      "seed": "L12-a",
+      "cakesPerFlavor": [4, 4, 4, 4, 4],
       "startingPlates": 4,
       "minSlices": 2,
       "maxSlices": 4,
@@ -184,7 +242,7 @@
     "orders": [
       {
         "kind": "complete-any",
-        "count": 7
+        "count": 8
       }
     ],
     "moveTarget": 99,
@@ -196,12 +254,13 @@
     "title": "Critic Calling",
     "rows": 4,
     "columns": 5,
+    "mask": ["##.##", "#####", ".###.", "..#.."],
     "cakeSize": 6,
     "flavors": ["strawberry", "chocolate", "lemon", "pistachio"],
     "generation": {
-      "seed": "L13-i",
-      "cakesPerFlavor": [4, 3, 3, 3],
-      "startingPlates": 5,
+      "seed": "L13-10",
+      "cakesPerFlavor": [5, 5, 5, 5],
+      "startingPlates": 4,
       "minSlices": 2,
       "maxSlices": 4,
       "maxFlavorsPerPlate": 3
@@ -219,7 +278,7 @@
       },
       {
         "kind": "complete-any",
-        "count": 8
+        "count": 9
       }
     ],
     "moveTarget": 99,
@@ -229,15 +288,14 @@
     "schemaVersion": 1,
     "id": "L14",
     "title": "Sofia Tastes",
-    "rows": 4,
-    "columns": 5,
-    "mask": [".###.", "#####", "#####", ".###."],
+    "rows": 3,
+    "columns": 4,
     "cakeSize": 6,
-    "flavors": ["strawberry", "chocolate", "lemon", "pistachio", "blueberry", "caramel"],
+    "flavors": ["strawberry", "chocolate", "lemon", "pistachio", "blueberry"],
     "generation": {
-      "seed": "L14-e",
-      "cakesPerFlavor": [2, 2, 2, 2, 2, 2],
-      "startingPlates": 5,
+      "seed": "L14-103",
+      "cakesPerFlavor": [3, 3, 3, 3, 3],
+      "startingPlates": 1,
       "minSlices": 2,
       "maxSlices": 4,
       "maxFlavorsPerPlate": 3
@@ -245,7 +303,7 @@
     "orders": [
       {
         "kind": "complete-distinct",
-        "count": 4
+        "count": 5
       }
     ],
     "moveTarget": 99,
@@ -255,28 +313,28 @@
     "schemaVersion": 1,
     "id": "L15",
     "title": "Grand Reopening",
-    "rows": 5,
+    "rows": 4,
     "columns": 5,
-    "mask": ["#####", "#####", "#####", ".###.", "..#.."],
+    "mask": [".###.", "#####", "#####", ".###."],
     "cakeSize": 6,
-    "flavors": ["strawberry", "chocolate", "lemon", "pistachio", "blueberry"],
+    "flavors": ["strawberry", "chocolate", "lemon", "pistachio", "blueberry", "caramel"],
     "generation": {
-      "seed": "L15-a",
-      "cakesPerFlavor": [3, 3, 3, 3, 3],
-      "startingPlates": 6,
+      "seed": "L15-p",
+      "cakesPerFlavor": [3, 3, 3, 3, 3, 3],
+      "startingPlates": 4,
       "minSlices": 2,
       "maxSlices": 4,
       "maxFlavorsPerPlate": 3
     },
     "orders": [
       {
-        "kind": "complete-any",
-        "count": 8
-      },
-      {
         "kind": "complete-flavor",
         "flavor": "blueberry",
-        "count": 2
+        "count": 1
+      },
+      {
+        "kind": "complete-any",
+        "count": 9
       }
     ],
     "moveTarget": 99,
@@ -286,13 +344,149 @@
     "schemaVersion": 1,
     "id": "L16",
     "title": "Fresh Start",
-    "rows": 4,
+    "rows": 5,
     "columns": 5,
+    "mask": ["..#..", ".###.", "#####", ".###.", "..#.."],
     "cakeSize": 6,
     "flavors": ["strawberry", "chocolate", "lemon", "pistachio"],
     "generation": {
-      "seed": "L16-j",
+      "seed": "L16-21",
+      "cakesPerFlavor": [5, 5, 5, 5],
+      "startingPlates": 4,
+      "minSlices": 2,
+      "maxSlices": 4,
+      "maxFlavorsPerPlate": 3
+    },
+    "orders": [
+      {
+        "kind": "complete-any",
+        "count": 9
+      }
+    ],
+    "moveTarget": 99,
+    "allowedTools": ["server", "mitt", "spoon", "bin"]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "L17",
+    "title": "Window Display",
+    "rows": 5,
+    "columns": 4,
+    "mask": ["####", "#..#", "#..#", "#..#", "####"],
+    "cakeSize": 6,
+    "flavors": ["strawberry", "chocolate", "lemon", "pistachio"],
+    "generation": {
+      "seed": "L17-19",
       "cakesPerFlavor": [3, 3, 3, 3],
+      "startingPlates": 4,
+      "minSlices": 2,
+      "maxSlices": 4,
+      "maxFlavorsPerPlate": 3
+    },
+    "orders": [
+      {
+        "kind": "complete-any",
+        "count": 4
+      }
+    ],
+    "moveTarget": 99,
+    "allowedTools": ["server", "mitt", "spoon", "bin"]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "L18",
+    "title": "Tea Garden",
+    "rows": 4,
+    "columns": 5,
+    "mask": [".###.", "##.##", "#####", ".#.#."],
+    "cakeSize": 6,
+    "flavors": ["strawberry", "chocolate", "lemon", "pistachio", "blueberry"],
+    "generation": {
+      "seed": "L18-17",
+      "cakesPerFlavor": [3, 3, 3, 3, 3],
+      "startingPlates": 2,
+      "minSlices": 2,
+      "maxSlices": 4,
+      "maxFlavorsPerPlate": 3
+    },
+    "orders": [
+      {
+        "kind": "complete-distinct",
+        "count": 5
+      }
+    ],
+    "moveTarget": 99,
+    "allowedTools": ["server", "mitt", "spoon", "bin"]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "L19",
+    "title": "Chocolate Room",
+    "rows": 4,
+    "columns": 5,
+    "mask": ["##.##", "##.##", "#####", "..#.."],
+    "cakeSize": 6,
+    "flavors": ["strawberry", "chocolate", "lemon", "pistachio"],
+    "generation": {
+      "seed": "L19-224",
+      "cakesPerFlavor": [6, 6, 6, 6],
+      "startingPlates": 4,
+      "minSlices": 2,
+      "maxSlices": 4,
+      "maxFlavorsPerPlate": 3
+    },
+    "orders": [
+      {
+        "kind": "complete-flavor",
+        "flavor": "chocolate",
+        "count": 3
+      },
+      {
+        "kind": "complete-any",
+        "count": 9
+      }
+    ],
+    "moveTarget": 99,
+    "allowedTools": ["server", "mitt", "spoon", "bin"]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "L20",
+    "title": "On a Roll",
+    "rows": 4,
+    "columns": 4,
+    "mask": [".###", "####", "####", "###."],
+    "cakeSize": 6,
+    "flavors": ["strawberry", "chocolate", "lemon", "pistachio", "blueberry"],
+    "generation": {
+      "seed": "L20-214",
+      "cakesPerFlavor": [6, 6, 6, 6, 6],
+      "startingPlates": 4,
+      "minSlices": 2,
+      "maxSlices": 4,
+      "maxFlavorsPerPlate": 3
+    },
+    "orders": [
+      {
+        "kind": "complete-any",
+        "count": 13
+      }
+    ],
+    "moveTarget": 99,
+    "allowedTools": ["server", "mitt", "spoon", "bin"]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "L21",
+    "title": "Delivery Run",
+    "rows": 5,
+    "columns": 4,
+    "mask": ["####", ".##.", ".##.", ".##.", "####"],
+    "cakeSize": 6,
+    "flavors": ["strawberry", "chocolate", "lemon", "pistachio", "blueberry"],
+    "generation": {
+      "seed": "L21-122",
+      "cakesPerFlavor": [4, 4, 4, 4, 4],
       "startingPlates": 4,
       "minSlices": 2,
       "maxSlices": 4,
@@ -309,159 +503,16 @@
   },
   {
     "schemaVersion": 1,
-    "id": "L17",
-    "title": "Window Display",
-    "rows": 4,
-    "columns": 4,
-    "mask": ["####", "#..#", "#..#", "####"],
-    "cakeSize": 6,
-    "flavors": ["strawberry", "chocolate", "lemon"],
-    "generation": {
-      "seed": "L17-a",
-      "cakesPerFlavor": [3, 3, 3],
-      "startingPlates": 3,
-      "minSlices": 2,
-      "maxSlices": 4,
-      "maxFlavorsPerPlate": 3
-    },
-    "orders": [
-      {
-        "kind": "complete-any",
-        "count": 5
-      }
-    ],
-    "moveTarget": 99,
-    "allowedTools": ["server", "mitt", "spoon", "bin"]
-  },
-  {
-    "schemaVersion": 1,
-    "id": "L18",
-    "title": "Tea Garden",
-    "rows": 5,
-    "columns": 5,
-    "mask": ["#####", "#####", "#####", ".###.", "..#.."],
-    "cakeSize": 6,
-    "flavors": ["strawberry", "chocolate", "lemon", "pistachio", "blueberry"],
-    "generation": {
-      "seed": "L18-h",
-      "cakesPerFlavor": [3, 3, 3, 3, 3],
-      "startingPlates": 6,
-      "minSlices": 2,
-      "maxSlices": 4,
-      "maxFlavorsPerPlate": 3
-    },
-    "orders": [
-      {
-        "kind": "complete-distinct",
-        "count": 5
-      },
-      {
-        "kind": "complete-any",
-        "count": 9
-      }
-    ],
-    "moveTarget": 99,
-    "allowedTools": ["server", "mitt", "spoon", "bin"]
-  },
-  {
-    "schemaVersion": 1,
-    "id": "L19",
-    "title": "Chocolate Room",
-    "rows": 4,
-    "columns": 5,
-    "cakeSize": 6,
-    "flavors": ["strawberry", "chocolate", "lemon", "pistachio"],
-    "generation": {
-      "seed": "L19-l",
-      "cakesPerFlavor": [4, 4, 3, 3],
-      "startingPlates": 5,
-      "minSlices": 2,
-      "maxSlices": 4,
-      "maxFlavorsPerPlate": 3
-    },
-    "orders": [
-      {
-        "kind": "complete-flavor",
-        "flavor": "chocolate",
-        "count": 3
-      },
-      {
-        "kind": "complete-any",
-        "count": 10
-      }
-    ],
-    "moveTarget": 99,
-    "allowedTools": ["server", "mitt", "spoon", "bin"]
-  },
-  {
-    "schemaVersion": 1,
-    "id": "L20",
-    "title": "Double Chain",
-    "rows": 5,
-    "columns": 5,
-    "mask": ["#####", "#####", "#####", ".###.", "..#.."],
-    "cakeSize": 6,
-    "flavors": ["strawberry", "chocolate", "lemon", "pistachio"],
-    "generation": {
-      "seed": "L20-k",
-      "cakesPerFlavor": [3, 3, 3, 3],
-      "startingPlates": 6,
-      "minSlices": 2,
-      "maxSlices": 4,
-      "maxFlavorsPerPlate": 3
-    },
-    "orders": [
-      {
-        "kind": "complete-flavor",
-        "flavor": "pistachio",
-        "count": 2
-      },
-      {
-        "kind": "complete-any",
-        "count": 2
-      }
-    ],
-    "moveTarget": 99,
-    "allowedTools": ["server", "mitt", "spoon", "bin"]
-  },
-  {
-    "schemaVersion": 1,
-    "id": "L21",
-    "title": "Delivery Run",
-    "rows": 4,
-    "columns": 5,
-    "cakeSize": 6,
-    "flavors": ["strawberry", "chocolate", "lemon", "pistachio", "blueberry"],
-    "generation": {
-      "seed": "L21-c",
-      "cakesPerFlavor": [3, 3, 3, 3, 3],
-      "startingPlates": 5,
-      "minSlices": 2,
-      "maxSlices": 4,
-      "maxFlavorsPerPlate": 3
-    },
-    "orders": [
-      {
-        "kind": "complete-any",
-        "count": 10
-      }
-    ],
-    "moveTarget": 99,
-    "allowedTools": ["server", "mitt", "spoon", "bin"]
-  },
-  {
-    "schemaVersion": 1,
     "id": "L22",
     "title": "Wedding Planner",
-    "rows": 5,
+    "rows": 3,
     "columns": 5,
-    "mask": ["#####", "#####", "#####", ".###.", "..#.."],
     "cakeSize": 6,
-    "flavors": ["strawberry", "chocolate", "lemon", "pistachio", "blueberry"],
+    "flavors": ["strawberry", "chocolate", "lemon", "pistachio", "blueberry", "caramel"],
     "generation": {
-      "seed": "L22-f",
-      "cakesPerFlavor": [4, 3, 3, 3, 3],
-      "startingPlates": 6,
+      "seed": "L22-154",
+      "cakesPerFlavor": [3, 3, 3, 3, 3, 3],
+      "startingPlates": 4,
       "minSlices": 2,
       "maxSlices": 4,
       "maxFlavorsPerPlate": 3
@@ -470,16 +521,21 @@
       {
         "kind": "complete-flavor",
         "flavor": "strawberry",
-        "count": 2
+        "count": 1
       },
       {
         "kind": "complete-flavor",
         "flavor": "pistachio",
-        "count": 2
+        "count": 1
+      },
+      {
+        "kind": "complete-flavor",
+        "flavor": "lemon",
+        "count": 1
       },
       {
         "kind": "complete-any",
-        "count": 1
+        "count": 8
       }
     ],
     "moveTarget": 99,
@@ -491,12 +547,13 @@
     "title": "Tight Squeeze",
     "rows": 4,
     "columns": 4,
+    "mask": [".##.", "####", "####", ".##."],
     "cakeSize": 6,
-    "flavors": ["strawberry", "chocolate", "lemon", "pistachio"],
+    "flavors": ["strawberry", "chocolate", "lemon", "pistachio", "blueberry"],
     "generation": {
-      "seed": "L23-c",
-      "cakesPerFlavor": [3, 3, 3, 3],
-      "startingPlates": 5,
+      "seed": "L23-21",
+      "cakesPerFlavor": [3, 3, 3, 3, 3],
+      "startingPlates": 4,
       "minSlices": 2,
       "maxSlices": 4,
       "maxFlavorsPerPlate": 3
@@ -504,7 +561,7 @@
     "orders": [
       {
         "kind": "complete-any",
-        "count": 8
+        "count": 7
       }
     ],
     "moveTarget": 99,
@@ -514,15 +571,14 @@
     "schemaVersion": 1,
     "id": "L24",
     "title": "Pastry Parade",
-    "rows": 5,
-    "columns": 5,
-    "mask": ["#####", "#####", "#####", ".###.", "..#.."],
+    "rows": 4,
+    "columns": 4,
     "cakeSize": 6,
     "flavors": ["strawberry", "chocolate", "lemon", "pistachio", "blueberry", "caramel"],
     "generation": {
-      "seed": "L24-m",
+      "seed": "L24-61",
       "cakesPerFlavor": [3, 3, 3, 3, 3, 3],
-      "startingPlates": 6,
+      "startingPlates": 3,
       "minSlices": 2,
       "maxSlices": 4,
       "maxFlavorsPerPlate": 3
@@ -541,13 +597,14 @@
     "id": "L25",
     "title": "Rival Baker",
     "rows": 4,
-    "columns": 5,
+    "columns": 4,
+    "mask": [".###", "####", "####", "####"],
     "cakeSize": 6,
     "flavors": ["strawberry", "chocolate", "lemon", "pistachio", "blueberry"],
     "generation": {
-      "seed": "L25-f",
-      "cakesPerFlavor": [3, 3, 3, 3, 3],
-      "startingPlates": 6,
+      "seed": "L25-42",
+      "cakesPerFlavor": [4, 4, 4, 4, 4],
+      "startingPlates": 4,
       "minSlices": 2,
       "maxSlices": 4,
       "maxFlavorsPerPlate": 3
@@ -556,12 +613,12 @@
       {
         "kind": "complete-flavor",
         "flavor": "strawberry",
-        "count": 2
+        "count": 3
       },
       {
         "kind": "complete-flavor",
         "flavor": "lemon",
-        "count": 1
+        "count": 2
       },
       {
         "kind": "complete-any",
@@ -575,15 +632,15 @@
     "schemaVersion": 1,
     "id": "L26",
     "title": "Rooftop Cafe",
-    "rows": 5,
+    "rows": 3,
     "columns": 5,
-    "mask": ["#####", "#####", "#####", ".###.", "..#.."],
+    "mask": ["#####", "#.#.#", "#####"],
     "cakeSize": 6,
-    "flavors": ["strawberry", "chocolate", "lemon", "pistachio", "blueberry"],
+    "flavors": ["strawberry", "chocolate", "lemon", "pistachio"],
     "generation": {
-      "seed": "L26-b",
-      "cakesPerFlavor": [3, 3, 3, 3, 3],
-      "startingPlates": 6,
+      "seed": "L26-31",
+      "cakesPerFlavor": [4, 4, 4, 4],
+      "startingPlates": 4,
       "minSlices": 2,
       "maxSlices": 4,
       "maxFlavorsPerPlate": 3
@@ -591,7 +648,7 @@
     "orders": [
       {
         "kind": "complete-any",
-        "count": 9
+        "count": 8
       }
     ],
     "moveTarget": 99,
@@ -601,13 +658,14 @@
     "schemaVersion": 1,
     "id": "L27",
     "title": "Slow Sunday",
-    "rows": 5,
+    "rows": 4,
     "columns": 5,
+    "mask": [".###.", "#####", "#####", ".###."],
     "cakeSize": 6,
-    "flavors": ["strawberry", "chocolate", "lemon", "pistachio"],
+    "flavors": ["strawberry", "chocolate", "lemon", "pistachio", "blueberry"],
     "generation": {
-      "seed": "L27-a",
-      "cakesPerFlavor": [3, 3, 3, 3],
+      "seed": "L27-f",
+      "cakesPerFlavor": [5, 5, 5, 5, 5],
       "startingPlates": 4,
       "minSlices": 2,
       "maxSlices": 4,
@@ -616,7 +674,7 @@
     "orders": [
       {
         "kind": "complete-any",
-        "count": 7
+        "count": 12
       }
     ],
     "moveTarget": 99,
@@ -628,13 +686,13 @@
     "title": "Critics Panel",
     "rows": 4,
     "columns": 5,
-    "mask": [".###.", "#####", "#####", ".###."],
+    "mask": ["##.##", "#####", ".###.", "..#.."],
     "cakeSize": 6,
     "flavors": ["strawberry", "chocolate", "lemon", "pistachio", "blueberry"],
     "generation": {
-      "seed": "L28-b",
+      "seed": "L28-204",
       "cakesPerFlavor": [3, 3, 3, 3, 3],
-      "startingPlates": 7,
+      "startingPlates": 1,
       "minSlices": 2,
       "maxSlices": 4,
       "maxFlavorsPerPlate": 3
@@ -663,7 +721,7 @@
       {
         "kind": "complete-flavor",
         "flavor": "blueberry",
-        "count": 2
+        "count": 1
       }
     ],
     "moveTarget": 99,
@@ -673,15 +731,15 @@
     "schemaVersion": 1,
     "id": "L29",
     "title": "Last Order",
-    "rows": 5,
+    "rows": 4,
     "columns": 5,
-    "mask": ["#####", "#####", "#####", ".###.", "..#.."],
+    "mask": [".###.", "#####", ".####", "..##."],
     "cakeSize": 6,
-    "flavors": ["strawberry", "chocolate", "lemon", "pistachio", "blueberry", "caramel"],
+    "flavors": ["strawberry", "chocolate", "lemon", "pistachio", "blueberry"],
     "generation": {
-      "seed": "L29-e",
-      "cakesPerFlavor": [3, 3, 3, 3, 3, 3],
-      "startingPlates": 7,
+      "seed": "L29-229",
+      "cakesPerFlavor": [4, 4, 4, 4, 4],
+      "startingPlates": 4,
       "minSlices": 2,
       "maxSlices": 4,
       "maxFlavorsPerPlate": 3
@@ -693,7 +751,7 @@
       },
       {
         "kind": "complete-any",
-        "count": 8
+        "count": 10
       }
     ],
     "moveTarget": 99,
@@ -703,14 +761,14 @@
     "schemaVersion": 1,
     "id": "L30",
     "title": "Town Festival",
-    "rows": 5,
-    "columns": 5,
+    "rows": 4,
+    "columns": 4,
     "cakeSize": 6,
     "flavors": ["strawberry", "chocolate", "lemon", "pistachio", "blueberry", "caramel"],
     "generation": {
-      "seed": "L30-i",
+      "seed": "L30-153",
       "cakesPerFlavor": [3, 3, 3, 3, 3, 3],
-      "startingPlates": 7,
+      "startingPlates": 4,
       "minSlices": 2,
       "maxSlices": 4,
       "maxFlavorsPerPlate": 3
@@ -722,7 +780,7 @@
       },
       {
         "kind": "complete-any",
-        "count": 10
+        "count": 7
       }
     ],
     "moveTarget": 99,

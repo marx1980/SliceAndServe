@@ -196,13 +196,18 @@ function updateHud(selectedSlot: number | null): void {
       : `${L('moves')} ${state.moveNumber}`;
   const platesLeft = state.tray.filter(Boolean).length + state.queue.length - state.queueIndex;
   $('v-plates').textContent = `${L('platesLeft')} ${platesLeft}`;
+  // A reached streak goal stays reached, whatever the current streak is.
+  const best = goal?.kind === 'streak' ? session.bestStreak() : 0;
+  const streak = goal?.kind === 'streak' && best >= goal.length ? goal.length : state.streak;
+  $('v-streak').textContent =
+    mode === 'zen' || goal?.kind === 'streak' ? '' : `${L('streak')} ${state.streak}`;
   // The campaign shows the score only as progress toward a score goal; its orders count the cakes.
   $('v-score').textContent = mode === 'zen' || mode === 'campaign' ? '' : `${L('score')} ${score}`;
   $('v-goal').textContent =
     mode === 'pass'
       ? `${L('player')} ${session.passPlayer() + 1}`
       : goal
-        ? `★ ${goalLabel(lang(), goal, score)}`
+        ? `★ ${goalLabel(lang(), goal, { score, streak })}`
         : '';
   renderQueue();
   renderLesson();
@@ -264,6 +269,8 @@ function announceMove(result: EngineResult): void {
   const a = result.analysis;
   const parts = [`${L('moves')} ${result.nextState.moveNumber}`];
   if (a.cakesCompleted > 0) parts.push(`${L('cakes')} ${a.cakesCompleted}`);
+  const { streak } = result.nextState;
+  if (streak > 1) parts.push(`${L('streak')} ${streak}`);
   if (a.chainDepth > 1) parts.push(`${L('chain')} ${a.chainDepth}`);
   $('sr-status').textContent = parts.join('. ');
   if (result.nextState.status === 'lost') explainLoss();
@@ -981,7 +988,7 @@ function resultRows(state: GameState): Array<{ label: string; values: string[] }
   add('score', mode === 'endless' ? session.endless.banked + state.score : state.score);
   if (won && mode !== 'endless') {
     const w = session.winStats();
-    add('chain', w.chain);
+    add('streak', w.streak);
     add('peak', w.peak);
   }
   return rows;

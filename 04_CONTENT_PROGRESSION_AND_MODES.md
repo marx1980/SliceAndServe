@@ -55,7 +55,7 @@ Difficulty must not rise continuously. Include relief and experimentation levels
 Authored deterministic levels, orders, bakery restoration, recipes, and a real ending.
 
 ### Daily Bake
-Same deterministic puzzle for all players, drawn from a pre-verified pool shipped in a manifest (the date selects the entry), so solvability is guaranteed offline. No paid tools. Score by moves, chains, and peak occupancy. Missed puzzles remain available for a reasonable period.
+Same deterministic puzzle for all players, drawn from a pre-verified pool shipped in a manifest (the date selects the entry), so solvability is guaranteed offline. No paid tools. Score by moves, serving streak, and peak occupancy. Missed puzzles remain available for a reasonable period.
 
 ### Endless Service
 Generated puzzles, each solver-checked before it is shown. Continue until full, with gradually increasing flavour and order complexity. Show the seed and generation rules.
@@ -109,4 +109,5 @@ After the offline game is proven, consider friends' bakeries, asynchronous same-
 - Recipes: 30 stamps, one per level, in six families (French, Croatian, Italian, Japanese, American, Seasonal). A stamp is earned by completing its level.
 - Bakery: seven areas restored at 2, 6, 10, 15, 20, 25 and 30 completed levels. Each restored area offers two visual styles; nothing is gated.
 - Characters appear in a few optional lines per chapter; the Settings toggle skips all of them.
-- Chain depth is a mastery goal, not an order, because chain-only orders were not winnable by the ordinary-play agent within the balance bands.
+- L04 to L30 are played on 12 to 16 cells, and the supply makes at least twice the cakes the order asks for. A lost game is a full board.
+- Chain depth is neither an order nor a mastery goal, because ordinary play rarely gets the chance. The serving streak is a mastery goal.

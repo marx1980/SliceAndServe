@@ -8,6 +8,9 @@ import { runBatch, summarize, type GameRecord, type Summary } from '../src/game/
 import { checkBalance } from '../src/game/simulation/balance';
 import type { TrayMode } from '../src/game/model/types';
 
+/** The solver is deterministic, and looking two moves ahead is slow and rarely loses. */
+const MAX_RUNS: Record<string, number> = { solver: 1, 'two-move': 10 };
+
 interface Job {
   level: string;
   agent: string;
@@ -54,12 +57,12 @@ async function main(): Promise<void> {
   for (const a of agentIds) if (!AGENTS[a]) throw new Error(`Unknown agent ${a}`);
   const levels = LEVELS.filter((l) => !only || l.id === only);
 
-  // One job per (level, agent, mode, chunk); solver is deterministic so one run is enough.
+  // One job per (level, agent, mode, chunk).
   const jobs: Job[] = [];
   for (const level of levels)
     for (const agent of agentIds)
       for (const trayMode of modes) {
-        const count = agent === 'solver' ? 1 : runs;
+        const count = Math.min(runs, MAX_RUNS[agent] ?? runs);
         const chunk = Math.max(1, Math.ceil(count / threads));
         for (let from = 0; from < count; from += chunk)
           jobs.push({

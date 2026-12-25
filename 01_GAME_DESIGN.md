@@ -31,13 +31,15 @@ The formal algorithm, tie-breakers and termination proof are in `00_RULES_SPEC.m
 
 All tie-breakers must be explicit and tested. Resolution must always terminate.
 
-## Chain reactions
-Chain depth is the number of resolution rounds in one move that completed a cake (see `00_RULES_SPEC.md`: plates never move, so chains come from propagation). Track chain depth, cake count, flavours, spaces freed, order progress, and special effects. Initial labels:
-- Depth 1: normal
-- Depth 2: Sweet Combo
-- Depth 3: Delicious
-- Depth 4: Master Baker
-- Depth 5 or more: Bakery Rush
+## Combos
+Serving cakes on back-to-back moves is the main combo. A chain within one move adds to it, but is rare: a board is stable before every move, so a chain is possible on at most 3 in 1,000 turns.
+
+Chain depth is the number of resolution rounds in one move that completed a cake (see `00_RULES_SPEC.md`: plates never move, so chains come from propagation). Track chain depth, cake count, flavours, spaces freed, order progress, and special effects. The combo is the streak before the move plus the chain depth. Initial labels:
+- Combo 1: normal
+- Combo 2: Sweet Combo
+- Combo 3: Delicious
+- Combo 4: Master Baker
+- Combo 5 or more: Bakery Rush
 
 Labels and thresholds must be data-driven.
 
@@ -111,7 +113,7 @@ Obstacles must create decisions, not arbitrary blockage.
 
 The first tool set is Cake server, Oven mitt, Tasting spoon and Bin. Proposed Sugar Energy:
 - Complete cake: +1
-- Chain of two or more: +1 bonus
+- Combo of two or more: +1 bonus
 - Complete order: +2
 - At six energy: grant one tool of the player's choice
 

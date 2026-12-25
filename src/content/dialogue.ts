@@ -35,8 +35,8 @@ export const DIALOGUE: readonly DialogueLine[] = [
     when: 'after',
     speaker: 'luka',
     text: {
-      en: 'Try a different order. Maybe it chains.',
-      hr: 'Probaj drukčiji redoslijed. Možda se nanizaju.',
+      en: 'One cake right after another counts more.',
+      hr: 'Torta odmah iza torte vrijedi više.',
     },
   },
   {
@@ -45,8 +45,8 @@ export const DIALOGUE: readonly DialogueLine[] = [
     when: 'before',
     speaker: 'niko',
     text: {
-      en: 'Five flavours, one tray, four orders.',
-      hr: 'Pet okusa, jedan pladanj, četiri narudžbe.',
+      en: 'Five flavours, one tray, little space.',
+      hr: 'Pet okusa, jedan pladanj, malo mjesta.',
     },
   },
   {
@@ -75,7 +75,7 @@ export const DIALOGUE: readonly DialogueLine[] = [
     levelId: 'L22',
     when: 'before',
     speaker: 'ana',
-    text: { en: 'Three cakes for one wedding.', hr: 'Tri torte za jedno vjenčanje.' },
+    text: { en: 'Three flavours for one wedding.', hr: 'Tri okusa za jedno vjenčanje.' },
   },
   {
     id: 'd25',
