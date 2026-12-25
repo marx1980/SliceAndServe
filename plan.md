@@ -1,48 +1,46 @@
 # Build Plan
 This is the source of truth for what should be built next.
 
-The order follows the review of the build on 2026-12-23: the core game settles first, and the Bakery Workshop comes last because its share codes and difficulty estimates depend on it.
+The order follows the reviews of the build on 2026-12-23 and 2026-12-24. The core game settles first, the rewards come before the playtest so that testers see the whole idea, and the Bakery Workshop comes last because its share codes and difficulty estimates depend on the core game.
 
 ## NEXT
 
-### 13. First minutes and feel
+### 14. Rewards
 Status: NEXT
-Goal:
-A new player is playing within one tap, and a finished cake feels like one.
-- A new player starts on the first lesson board, not on a story over a list.
-- A finished cake is seen: slices travel, the cake forms, holds, then flies to its order.
-- The win dialog shows the recipe stamp and any bakery area just earned.
-- A home screen with Continue, Daily Bake, Levels, Modes and Bakery.
-- The keyboard ring shows only after a key press.
-- Level names in Croatian.
-- A hint leaves the board larger on short phone screens.
+Every mode adds to one bakery that the player can see. No coins, no lives, no random prizes, no streak that can be lost.
+- One drawn bakery on the home screen. Wins light up its areas; hats open decorations, with two to choose from each time. Hats are counted, never spent, and the other modes give some too.
+- The daily cake: each Daily Bake adds a slice, six slices on any six days make a cake and a seasonal recipe.
+- Share a Daily Bake result as a short text: moves, streak and one mark per move.
+- A new Daily Bake pool by the rules of the rebalance. Today 42 puzzles repeat after 42 days, and every loss of the ordinary agent comes from too few plates.
+- Recipe Challenges in order of difficulty.
+- Modes screen with one card per mode.
 
-Done when: a new player's first tap is a game move.
+Done when: every mode adds to something on the home screen.
 
 ---
 
 ## QUEUED
 
-### 14. Playtest
+### 15. Playtest
 Five people play L01 to L10 without help.
 
 Done when: they can say why they lost, and they choose to play on.
 
-### 15. New mechanics
+### 16. New mechanics
 About one every seven levels: locked plate, double-layer slice, cooling rack. Two order types: orders in a set sequence, and orders to keep cells free.
 
 Done when: every changed level is verified in both tray models.
 
-### 16. Release polish (was Phase 8)
+### 17. Release polish (was Phase 8)
 Relaxed and Classic profiles, session-length notice, Player Promise, credits, accessibility audit, performance. The Pages deployment runs only after the tests pass; today every push to main goes live without waiting for them.
 
 Done when: the release checklist in `05_TESTING_SIMULATION_AND_ACCEPTANCE.md` passes.
 
-### 17. Bakery Workshop (was Phase 7)
+### 18. Bakery Workshop (was Phase 7)
 Puzzle editor, share codes and playtesting. See `06_IMPLEMENTATION_ROADMAP.md`.
 
 ### Not scheduled
-Weekly goals, Rush Hour, Puzzle of the Week.
+Orders from the characters (pick one of three, open until done), Rush Hour, Puzzle of the Week.
 
 ## COMPLETED
 
@@ -84,7 +82,7 @@ Weekly goals, Rush Hour, Puzzle of the Week.
 - Shortest-line search gained an admissible lower bound (`movesLowerBound`). It proves more small levels (L01 and L03 both tray models) but not the bigger ones: a full proof run was not feasible, so most receipts still say "?".
 - Pass-the-Cake has a third tools option, Separate: each earned tool belongs to the player whose move earned it (derived from the timeline; energy stays shared).
 - Rescue conversion has a browser test.
-- Tutorials (Menu > Tutorials): lessons (Serve a cake, Orders, Chain, Undo, Hint, Tools; Streak came with the rebalance) on the real rules engine. Only the scripted move is accepted, the target cell is ringed, one imperative label per step. Every lesson's script is replayed by a unit test in both tray models. A fresh profile sees the lesson list once.
+- Tutorials (Menu > Tutorials): lessons (Serve a cake, Orders, Chain, Undo, Hint, Tools; Streak came with the rebalance) on the real rules engine. Only the scripted move is accepted, the target cell is ringed, one imperative label per step. Every lesson's script is replayed by a unit test in both tray models. A fresh profile starts on the first lesson.
 
 ### 11. Fix pass (DONE)
 Nine faults found in the review of 2026-12-23:
@@ -107,11 +105,22 @@ Nine faults found in the review of 2026-12-23:
 - `simulate:check` also tests the cause of losses, the share of wins that earn the third hat, the gap between the one-move and the two-move agent, and that L30 is harder than L11.
 - Not touched: in Daily Bake and Recipe Challenges every loss of the ordinary agent still comes from too few plates.
 
+### 13. First minutes and feel (DONE)
+- A new player starts on the first lesson board, so the first tap is a move. A game under way opens on its board. Everyone else gets the home screen.
+- Home: Continue (the game on the board, else the next level not won), Daily Bake, Levels, Modes, Recipes, Bakery, Records, Tutorials and the way to the next bakery area. Screens opened from it close back to it, and only their content scrolls.
+- The win dialog shows the new recipe with its picture, the area just opened, the way to the next one, and "New best" for moves, score and streak when an earlier win is beaten. A finished lesson leads to the next lesson or to the next level.
+- Slices travel, the cake forms and holds, then flies to its order. The order counts it when it lands, with a bell. Nothing waits for it: the next move can start at once, and with animation off all of it is skipped.
+- The preview shows what a move does to the streak (`Streak 1 → 2`).
+- Two taps a move: the plate stays in hand after a placement. The keyboard ring shows only after a key press.
+- Names: Tool instead of Energy, New plates (One by one, Three at once) instead of Tray (Slot, Batch), Verified instead of Solver-confirmed, Croatian level names in `src/content/levels/names.ts`. The code keeps slot, batch and energy.
+- Recipe pictures are drawn in `src/content/recipeArt.ts`. Best score and best streak per level, cakes served and a vibration setting are in the save.
+- On screens up to 700 px high a hint takes the place of the tools row, so the board stays larger.
+
 ---
 
 ## Decisions / Important Context
 - Plates never move between cells, so a cleared cake cannot create new adjacency. Resolution runs in rounds that re-examine only changed plates; chain depth counts rounds that completed a cake.
-- Tray model (slot or batch) is a setting applied at the next restart. Both consume the same fixed queue.
+- Tray model (slot or batch, shown as One by one and Three at once) is a setting applied at the next restart. Both consume the same fixed queue.
 - Level supply is generated from a seed with zero leftover slices; levels carry slack by making more cakes than the order needs.
 - Move targets are the larger per-mode best known line plus 3, and a test requires them to be reachable; most known lines are upper bounds (marked `?` in the report), not proven minimums.
 - Tools and energy are per level and do not carry over. Bakery restoration is cosmetic and gates nothing.

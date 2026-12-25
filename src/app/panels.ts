@@ -3,6 +3,8 @@ import { BAKERY_AREAS, isRestored } from '../content/bakery';
 import { FAMILY_NAMES, RECIPES, type RecipeFamily } from '../content/recipes';
 import { SPEAKER_NAMES, type DialogueLine } from '../content/dialogue';
 import { LEVELS } from '../content/levels';
+import { levelNumber } from '../content/levels/names';
+import { recipeArt } from '../content/recipeArt';
 import { completedCount, totalHats } from '../save/storage';
 import { t } from '../ui/strings';
 import type { MasteryGoal } from '../game/model/types';
@@ -23,7 +25,7 @@ function el<K extends keyof HTMLElementTagNameMap>(
 export function goalLabel(
   lang: 'en' | 'hr',
   goal: MasteryGoal,
-  now?: { score: number; streak: number },
+  now?: { score: string; streak: string },
 ): string {
   const L = (k: string): string => t(lang, k);
   switch (goal.kind) {
@@ -50,16 +52,13 @@ export function buildRecipes(session: GameSession): void {
     const have = list.filter((r) => done(r.levelId)).length;
     const group = el('section', { className: 'recipe-group' });
     group.appendChild(el('h3', {}, `${FAMILY_NAMES[family][lang]} ${have}/${list.length}`));
-    const chips = el('div', { className: 'chips' });
+    const chips = el('div', { className: 'stamps' });
     for (const r of list) {
       const ok = done(r.levelId);
-      chips.appendChild(
-        el(
-          'span',
-          { className: `stamp${ok ? ' got' : ''}` },
-          ok ? `${r.name[lang]}` : `${r.levelId.replace('L', '')} ?`,
-        ),
-      );
+      const stamp = el('div', { className: `stamp${ok ? ' got' : ''}` });
+      if (ok) stamp.innerHTML = recipeArt(r.id);
+      stamp.append(ok ? r.name[lang] : `${t(lang, 'level')} ${levelNumber(r.levelId)}`);
+      chips.appendChild(stamp);
     }
     group.appendChild(chips);
     body.appendChild(group);
@@ -97,6 +96,44 @@ export function buildBakery(session: GameSession, onChange: () => void): void {
     }
     body.appendChild(card);
   }
+}
+
+/** Fills a `.progress` element: a name, its count and a bar. */
+export function progressBar(root: HTMLElement, name: string, have: number, need: number): void {
+  const fill = el('i');
+  fill.style.width = `${Math.min(100, (100 * have) / need)}%`;
+  root.replaceChildren(
+    el('div', {}, el('strong', {}, name), el('span', {}, `${have}/${need}`)),
+    el('div', { className: 'bar' }, fill),
+  );
+}
+
+/** Totals and best results over all modes. */
+export function recordRows(session: GameSession): Array<{ label: string; values: string[] }> {
+  const lang = session.settings.language;
+  const { levels, modes, cakesServed } = session.progress;
+  const all = [...Object.values(levels), ...Object.values(modes.results)];
+  const top = (pick: (r: { bestScore: number; bestStreak: number }) => number): number =>
+    Math.max(0, ...all.map(pick));
+  const daily = Object.entries(modes.results).filter(
+    ([id, r]) => id.startsWith('D-') && r.completed,
+  );
+  const rows: Array<[string, string | number]> = [
+    ['levels', `${completedCount(session.progress)}/${LEVELS.length}`],
+    ['hats', `${totalHats(session.progress)}/${LEVELS.length * 3}`],
+    ['cakesServed', cakesServed],
+    ['longestStreak', top((r) => r.bestStreak)],
+    [
+      'bestScore',
+      Math.max(
+        top((r) => r.bestScore),
+        modes.endless.bestScore,
+      ),
+    ],
+    ['dailyBakes', daily.length],
+    ['bestStage', modes.endless.bestStage],
+  ];
+  return rows.map(([key, value]) => ({ label: t(lang, key), values: [String(value)] }));
 }
 
 /** Shows story lines one at a time. Skip dismisses the rest of this set. */

@@ -81,25 +81,72 @@
       </footer>
       <div id="sr-status" class="sr-only" aria-live="polite"></div>
 
-      <section id="menu" class="overlay" hidden role="dialog" aria-modal="true">
-        <div class="panel">
-          <h2 id="menu-title"></h2>
-          <div id="level-grid"></div>
-          <div class="button-row">
-            <button id="menu-tutorial" class="btn" type="button"></button>
+      <section id="home" class="overlay" hidden role="dialog" aria-modal="true" tabindex="-1">
+        <div class="home">
+          <div class="home-head">
+            <h1>Slice &amp; Serve</h1>
+            <span id="home-hats"></span>
+            <button id="home-settings" class="btn icon" type="button">
+              <svg
+                viewBox="0 0 24 24"
+                width="22"
+                height="22"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
+                <circle cx="16" cy="7" r="2" />
+                <circle cx="8" cy="17" r="2" />
+              </svg>
+            </button>
+          </div>
+          <div class="home-art"><img src="icon.svg" alt="" /></div>
+          <div id="home-area" class="progress"></div>
+          <button id="home-continue" class="btn primary" type="button">
+            <small id="home-continue-label"></small>
+            <span id="home-continue-name"></span>
+          </button>
+          <button id="home-daily" class="btn" type="button">
+            <span>
+              <strong id="home-daily-title"></strong>
+              <small id="home-daily-date"></small>
+            </span>
+            <span id="home-daily-state"></span>
+          </button>
+          <div class="home-grid">
+            <button id="home-levels" class="btn" type="button"></button>
             <button id="menu-modes" class="btn" type="button"></button>
             <button id="menu-recipes" class="btn" type="button"></button>
             <button id="menu-bakery" class="btn" type="button"></button>
-            <button id="menu-fair" class="btn" type="button"></button>
-            <button id="menu-close" class="btn" type="button"></button>
+            <button id="menu-records" class="btn" type="button"></button>
+            <button id="menu-tutorial" class="btn" type="button"></button>
           </div>
+        </div>
+      </section>
+
+      <section id="menu" class="overlay" hidden role="dialog" aria-modal="true">
+        <div class="panel">
+          <h2 id="menu-title"></h2>
+          <div class="scroll"><div id="level-grid"></div></div>
+          <button id="menu-close" class="btn" type="button"></button>
+        </div>
+      </section>
+
+      <section id="records" class="overlay" hidden role="dialog" aria-modal="true">
+        <div class="panel">
+          <h2 id="records-title"></h2>
+          <dl id="records-rows" class="rows"></dl>
+          <button id="records-close" class="btn" type="button"></button>
         </div>
       </section>
 
       <section id="settings" class="overlay" hidden role="dialog" aria-modal="true">
         <div class="panel">
           <h2 id="settings-title"></h2>
-          <div id="settings-body"></div>
+          <div id="settings-body" class="scroll"></div>
           <button id="settings-close" class="btn" type="button"></button>
         </div>
       </section>
@@ -134,7 +181,7 @@
       <section id="tutorials" class="overlay" hidden role="dialog" aria-modal="true">
         <div class="panel">
           <h2 id="tutorials-title"></h2>
-          <div id="tutorials-body" class="chips"></div>
+          <div id="tutorials-body" class="chips scroll"></div>
           <button id="tutorials-close" class="btn" type="button"></button>
         </div>
       </section>
@@ -142,7 +189,7 @@
       <section id="modes" class="overlay" hidden role="dialog" aria-modal="true">
         <div class="panel">
           <h2 id="modes-title"></h2>
-          <div id="modes-body"></div>
+          <div id="modes-body" class="scroll"></div>
           <button id="modes-close" class="btn" type="button"></button>
         </div>
       </section>
@@ -150,7 +197,7 @@
       <section id="recipes" class="overlay" hidden role="dialog" aria-modal="true">
         <div class="panel">
           <h2 id="recipes-title"></h2>
-          <div id="recipes-body"></div>
+          <div id="recipes-body" class="scroll"></div>
           <button id="recipes-close" class="btn" type="button"></button>
         </div>
       </section>
@@ -158,7 +205,7 @@
       <section id="bakery" class="overlay" hidden role="dialog" aria-modal="true">
         <div class="panel">
           <h2 id="bakery-title"></h2>
-          <div id="bakery-body"></div>
+          <div id="bakery-body" class="scroll"></div>
           <button id="bakery-close" class="btn" type="button"></button>
         </div>
       </section>
@@ -188,6 +235,8 @@
           <h2 id="result-title"></h2>
           <div id="result-hats" class="hats-big" hidden></div>
           <dl id="result-values" class="rows"></dl>
+          <div id="result-reward" hidden></div>
+          <div id="result-area" class="progress" hidden></div>
           <dl id="result-analysis" class="rows"></dl>
           <div id="result-actions"></div>
         </div>

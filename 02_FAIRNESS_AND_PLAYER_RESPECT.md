@@ -140,7 +140,7 @@ Display a concise promise:
 
 ## Phase 3 implementation notes
 - **Timeline** is a tree of stable states. Undo, redo and scrubbing move a cursor; a different move from an earlier state starts a new branch; nothing is discarded. Playing the same move from the same state reuses the node. Restart goes to the start and keeps the timeline, unless the tray model setting changed, which starts a fresh timeline.
-- **Hint ladder** (all rungs unlimited): 1 ring up to three cells, 2 two cells, 3 the recommended plate and cell, 4 label/value rows from real engine numbers, 5 the next two turns as rows and numbered on the board, 6 demonstration played onto a new branch that can be stopped or rewound. The badge says Solver-confirmed, Heuristic or No route.
+- **Hint ladder** (all rungs unlimited): 1 ring up to three cells, 2 two cells, 3 the recommended plate and cell, 4 label/value rows from real engine numbers, 5 the next two turns as rows and numbered on the board, 6 demonstration played onto a new branch that can be stopped or rewound. The badge says Verified (a winning route was found), Heuristic or No route.
 - **First answer**: the ladder opens with one winning line from a fast search. Checking every other move follows in the background and only adds the count of winning moves, shown as `≥` until it is complete.
 - **Move evaluation** runs the real engine and a bounded solver per distinct move. Ranking is win, unknown, no-win, then shorter known line, more cakes, more empty cells, less fragmentation.
 - **Teach Me** (setting) compares each played move with the recommended move from the same position and shows You and Best columns.

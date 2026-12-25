@@ -30,6 +30,7 @@ const debugStart = (page: Page, patch: object) =>
 
 async function openLevel(page: Page, number: number) {
   await page.locator('#btn-menu').click();
+  await page.locator('#home-levels').click();
   await page
     .locator('#level-grid .level-btn')
     .nth(number - 1)
@@ -100,7 +101,7 @@ test('drag a tray plate onto the board', async ({ page }) => {
 
 test('settings: tray mode toggle persists and applies to the next restart', async ({ page }) => {
   await page.locator('#btn-settings').click();
-  const batch = page.locator('#settings-body .seg button', { hasText: 'Batch' });
+  const batch = page.locator('#settings-body .seg button', { hasText: 'Three at once' });
   await batch.click();
   await expect(batch).toHaveAttribute('aria-pressed', 'true');
   await page.locator('#settings-close').click();
@@ -112,23 +113,24 @@ test('settings: tray mode toggle persists and applies to the next restart', asyn
   // Reload keeps the setting (versioned save).
   await page.reload();
   await page.locator('#btn-settings').click();
-  await expect(page.locator('#settings-body .seg button', { hasText: 'Batch' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(
+    page.locator('#settings-body .seg button', { hasText: 'Three at once' }),
+  ).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('level menu lists all levels and switching works; Croatian labels', async ({ page }) => {
   await page.locator('#btn-menu').click();
+  await page.locator('#home-levels').click();
   await expect(page.locator('#level-grid .level-btn')).toHaveCount(30);
   await page.locator('#level-grid .level-btn').nth(2).click();
   await expect
     .poll(async () => page.evaluate(() => (window as unknown as { __sas: Sas }).__sas.level()))
     .toBe('L03');
   await page.locator('#btn-settings').click();
-  await page.locator('#settings-body .seg button', { hasText: 'HR' }).click();
+  await page.locator('#settings-body .seg button', { hasText: /^HR$/ }).click();
   await page.locator('#settings-close').click();
   await expect(page.locator('#btn-undo')).toHaveText('Poništi');
+  await expect(page.locator('#level-title')).toHaveText('3. Slatki par');
 });
 
 test('corrupted save data recovers to defaults', async ({ page }) => {
@@ -207,7 +209,7 @@ test('hint ladder climbs six rungs, is labelled, and demonstrates a winning solu
   await page.locator('#settings-close').click();
   await page.locator('#btn-hint').click();
   await expect(page.locator('#coach')).toContainText('Hint 1/6', { timeout: 15000 });
-  await expect(page.locator('#coach .badge')).toHaveText('Solver-confirmed');
+  await expect(page.locator('#coach .badge')).toHaveText('Verified');
   for (let rung = 2; rung <= 6; rung++) {
     await page.locator('#coach .coach-head button', { hasText: 'More' }).click();
     await expect(page.locator('#coach')).toContainText(`Hint ${rung}/6`);
@@ -269,8 +271,8 @@ test('failure analysis names the closing move and retry returns to the winning p
 });
 
 test('Fair Bake receipt shows a verified level', async ({ page }) => {
-  await page.locator('#btn-menu').click();
-  await page.locator('#menu-fair').click();
+  await page.locator('#btn-settings').click();
+  await page.locator('#settings-fair').click();
   await expect(page.locator('#fair-rows')).toContainText('Verified');
   await expect(page.locator('#fair-rows')).toContainText('Viable first moves');
   await expect(page.locator('#fair-rows')).toContainText('Fixed');
@@ -304,7 +306,6 @@ test('recipe book and bakery list their collections', async ({ page }) => {
   await expect(page.locator('#recipes-body .stamp')).toHaveCount(30);
   await expect(page.locator('#recipes-title')).toContainText('0/30');
   await page.locator('#recipes-close').click();
-  await page.locator('#btn-menu').click();
   await page.locator('#menu-bakery').click();
   await expect(page.locator('#bakery-body .area')).toHaveCount(7);
   await page.locator('#bakery-close').click();
@@ -322,8 +323,7 @@ test('story lines appear once and can be dismissed', async ({ page }) => {
 });
 
 test('earned tools: choose a tool, reveal upcoming plates with the spoon', async ({ page }) => {
-  await page.locator('#btn-menu').click();
-  await page.locator('#level-grid .level-btn').nth(11).click();
+  await openLevel(page, 12);
   await expect(page.locator('#tools')).toBeVisible();
   await debugStart(page, { grants: 1 });
   await expect(page.locator('#tools')).toContainText('Choose');
@@ -334,8 +334,7 @@ test('earned tools: choose a tool, reveal upcoming plates with the spoon', async
 });
 
 test('a hat is shown for the mastery goal', async ({ page }) => {
-  await page.locator('#btn-menu').click();
-  await page.locator('#level-grid .level-btn').nth(5).click();
+  await openLevel(page, 6);
   await expect(page.locator('#v-goal')).toContainText('★');
 });
 
@@ -358,8 +357,8 @@ test('modes: Endless Service starts at stage 1 and is solver-checked', async ({ 
   await page.locator('#mode-seed').fill('pie');
   await page.locator('#start-endless').click();
   await expect(page.locator('#level-title')).toContainText('Stage 1');
-  await page.locator('#btn-menu').click();
-  await page.locator('#menu-fair').click();
+  await page.locator('#btn-settings').click();
+  await page.locator('#settings-fair').click();
   await expect(page.locator('#fair-rows')).toContainText('Verified');
   await expect(page.locator('#fair-rows')).toContainText('pie');
 });
@@ -583,7 +582,7 @@ test('hints still work when the solver file cannot load', async ({ page }) => {
   await page.route(/analysis\.worker/, (route) => route.abort());
   await page.locator('#btn-hint').click();
   await expect(page.locator('#coach')).toContainText('Hint 1/6');
-  await expect(page.locator('#coach .badge')).toHaveText('Solver-confirmed');
+  await expect(page.locator('#coach .badge')).toHaveText('Verified');
 });
 
 test('modes: a reload reopens the Endless stage with its score', async ({ page }) => {
@@ -645,19 +644,33 @@ test('the board is drawn at the density of the screen', async ({ browser, viewpo
 const layoutFaults = (page: Page) =>
   page.evaluate(() => {
     const faults: string[] = [];
-    const root = document.querySelector('.overlay:not([hidden]) .panel') ?? document.body;
+    // The topmost screen: the last one open in the document.
+    const root =
+      [...document.querySelectorAll('.overlay:not([hidden]) > *')].pop() ?? document.body;
     const shown = (sel: string) =>
       [...root.querySelectorAll<HTMLElement>(sel)].filter(
         (e) => e.getClientRects().length > 0 && !e.closest('.sr-only'),
       );
-    if (root.scrollWidth > root.clientWidth) faults.push('sideways scroll');
-    for (const e of shown('button, dt, dd, h2, #level-title, #hud-values span, #tools span')) {
+    for (const e of [root, ...root.querySelectorAll('.scroll')])
+      if (e.scrollWidth > e.clientWidth) faults.push('sideways scroll');
+    for (const e of shown(
+      'button, button span, dt, dd, h1, h2, strong, .stamp, #level-title, #hud-values span, #tools span',
+    )) {
       const r = e.getBoundingClientRect();
       if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline')
         faults.push(`cut off: ${e.textContent}`);
       if (r.right > innerWidth + 1 || r.left < -1) faults.push(`off screen: ${e.textContent}`);
     }
-    const buttons = shown('button').map((e) => [e.textContent, e.getBoundingClientRect()] as const);
+    const buttons = shown('button')
+      .map((e) => {
+        const r = e.getBoundingClientRect();
+        const view = e.closest('.scroll')?.getBoundingClientRect() ?? r;
+        // Only the part that is scrolled into view.
+        const top = Math.max(r.top, view.top);
+        const bottom = Math.min(r.bottom, view.bottom);
+        return [e.textContent, { left: r.left, right: r.right, top, bottom }] as const;
+      })
+      .filter(([, r]) => r.bottom > r.top);
     buttons.forEach(([a, p], i) => {
       for (const [b, q] of buttons.slice(i + 1))
         if (
@@ -676,7 +689,9 @@ for (const language of ['EN', 'HR']) {
     page,
   }) => {
     await page.locator('#btn-settings').click();
-    await page.locator('#settings-body .seg button', { hasText: language }).click();
+    await page
+      .locator('#settings-body .seg button', { hasText: new RegExp(`^${language}$`) })
+      .click();
     await page.locator('#settings-close').click();
     await openLevel(page, 30);
     expect(await layoutFaults(page)).toEqual([]);
@@ -705,6 +720,7 @@ for (const language of ['EN', 'HR']) {
 
     // A win with all three hats.
     await page.locator('#result-actions button').last().click();
+    await page.locator('#home-levels').click();
     await page.locator('#level-grid .level-btn').nth(5).click();
     const { board, playable, columns } = await state(page);
     // The hats are counted by replaying the move on the level itself, so it needs a free cell there.
@@ -720,9 +736,173 @@ for (const language of ['EN', 'HR']) {
     await playCmd(page, 0, Math.floor(cell / columns), cell % columns);
     await expect(page.locator('#result-hats')).toBeVisible();
     await expect(page.locator('#result-values')).toContainText('10000');
+    await expect(page.locator('#result-reward .reward')).toHaveCount(1);
     expect(await layoutFaults(page)).toEqual([]);
+
+    // Home and every screen that opens from it.
+    await page.locator('#result-actions button').last().click();
+    expect(await layoutFaults(page), 'home').toEqual([]);
+    for (const [open, screen] of Object.entries({
+      'home-levels': 'menu',
+      'menu-modes': 'modes',
+      'menu-recipes': 'recipes',
+      'menu-bakery': 'bakery',
+      'menu-records': 'records',
+      'menu-tutorial': 'tutorials',
+      'home-settings': 'settings',
+    })) {
+      await page.locator(`#${open}`).click();
+      expect(await layoutFaults(page), screen).toEqual([]);
+      const close = page.locator(`#${screen}-close`);
+      await expect(close, screen).toBeInViewport({ ratio: 1 });
+      await close.click();
+      await expect(page.locator('#home')).toBeVisible();
+    }
   });
 }
+
+/** Leaves the level on the board one placement away from a win, and returns that placement. */
+async function almostWon(page: Page, patch: object = {}) {
+  const { board, playable, columns } = await state(page);
+  const free = playable.map((p, i) => p && !board[i]);
+  const cell = free.findIndex((f, i) => f && free[i - 1] && i % columns > 0);
+  await debugStart(page, {
+    board: board.map((_, i) => (i === cell - 1 ? { id: 'a', slices: [0, 0, 0] } : null)),
+    tray: [{ id: 'b', slices: [0, 0, 0] }, null, null],
+    orders: [{ kind: 'complete-any', count: 1 }],
+    orderProgress: [{ value: 0, target: 1, complete: false }],
+    ...patch,
+  });
+  return [0, Math.floor(cell / columns), cell % columns] as const;
+}
+
+test('a new player starts on a lesson board, and its win leads to level 1', async ({ page }) => {
+  await page.evaluate(() => localStorage.clear());
+  await page.goto('/?e2e=1&home=1');
+  await expect(page.locator('#lesson-prompt')).toHaveText('Place plate 1');
+  await expect(page.locator('.overlay:not([hidden])')).toHaveCount(0);
+  // Two taps: the plate, then its place on the board, which previews; one more places it.
+  const slot = await point(page, { slot: 0 });
+  await page.mouse.click(slot.x, slot.y);
+  const cell = await point(page, { cell: 5 });
+  await page.mouse.click(cell.x, cell.y);
+  await page.mouse.click(cell.x, cell.y);
+  await expect(page.locator('#result-title')).toHaveText('Lesson complete');
+  await page.locator('#result-actions button', { hasText: 'Level 1' }).click();
+  await expect(page.locator('#level-title')).toHaveText('1. First Slice');
+});
+
+test('home continues with the next level, or with the game on the board', async ({ page }) => {
+  await playCmd(page, ...(await almostWon(page)));
+  await expect(page.locator('#result')).toBeVisible();
+  await page.goto('/?e2e=1&home=1');
+  await expect(page.locator('#home')).toBeVisible();
+  await expect(page.locator('#home-continue')).toContainText('2. Pair Up');
+  await expect(page.locator('#home-levels')).toHaveText('Levels 1/30');
+  await page.locator('#home-continue').click();
+  await expect(page.locator('#home')).toBeHidden();
+  await expect(page.locator('#level-title')).toHaveText('2. Pair Up');
+
+  await playMove(page);
+  await page.goto('/?e2e=1&home=1');
+  await expect(page.locator('#home')).toBeHidden();
+  expect((await state(page)).moveNumber).toBe(1);
+  await page.locator('#btn-menu').click();
+  await page.locator('#home-continue').click();
+  await expect(page.locator('#home')).toBeHidden();
+  expect((await state(page)).moveNumber).toBe(1);
+
+  // Another puzzle does not lose the way back to the next level.
+  await page.locator('#btn-menu').click();
+  await page.locator('#home-daily').click();
+  await expect(page.locator('#level-title')).toContainText('Daily Bake');
+  await page.locator('#btn-menu').click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#home')).toBeHidden();
+});
+
+test('a win shows the new recipe, the opened area and, later, a new best', async ({ page }) => {
+  const levels = Object.fromEntries(
+    Array.from({ length: 9 }, (_, i) => [
+      `L0${i + 1}`,
+      { completed: true, bestMoves: 20, bestScore: 100, bestStreak: 1 },
+    ]),
+  );
+  await page.evaluate((saved) => {
+    const key = 'sliceandserve.progress';
+    const old = JSON.parse(localStorage.getItem(key) ?? '{}');
+    localStorage.setItem(key, JSON.stringify({ schemaVersion: 3, ...old, levels: saved }));
+  }, levels);
+  await page.reload();
+  await openLevel(page, 10);
+  await playCmd(page, ...(await almostWon(page, { moveNumber: 12 })));
+  await expect(page.locator('#result-reward')).toContainText('Cheesecake');
+  await expect(page.locator('#result-reward')).toContainText('Display window');
+  await expect(page.locator('#result-area')).toContainText('10/15');
+  await expect(page.locator('#result-values .note')).toHaveCount(0);
+
+  await page.locator('#result-actions button', { hasText: 'Menu' }).click();
+  await page.locator('#home-levels').click();
+  await page.locator('[data-level="L10"]').click();
+  await playCmd(page, ...(await almostWon(page, { moveNumber: 8 })));
+  await expect(page.locator('#result')).toBeVisible();
+  await expect(page.locator('#result-reward')).toBeHidden();
+  await expect(page.locator('#result-values .note')).toHaveText(['New best']);
+});
+
+test('an order counts a cake when the cake arrives', async ({ page }) => {
+  await openLevel(page, 2);
+  const move = await almostWon(page, {
+    orders: [{ kind: 'complete-any', count: 2 }],
+    orderProgress: [{ value: 0, target: 2, complete: false }],
+  });
+  // The flight is short, so the page itself notes what the order says when it starts and ends.
+  await page.evaluate(() => {
+    const log: string[] = [];
+    (window as unknown as { flights: string[] }).flights = log;
+    const order = () => document.getElementById('orders')!.textContent;
+    const cake = (nodes: NodeList) =>
+      [...nodes].some((n) => n instanceof HTMLElement && n.className === 'flying');
+    new MutationObserver((list) => {
+      for (const m of list) {
+        if (cake(m.addedNodes)) log.push(`leaves ${order()}`);
+        if (cake(m.removedNodes)) log.push(`lands ${order()}`);
+      }
+    }).observe(document.body, { childList: true });
+  });
+  await playCmd(page, ...move);
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { flights: string[] }).flights))
+    .toEqual(['leaves Cakes 0/2', 'lands Cakes 1/2']);
+  // Undo takes the cake back at once.
+  await page.locator('#btn-undo').click();
+  await expect(page.locator('#orders')).toContainText('0/2');
+});
+
+test('the plate in hand changes after a move, and the preview shows the streak', async ({
+  page,
+}) => {
+  const [, row, column] = await almostWon(page, {
+    orders: [{ kind: 'complete-any', count: 3 }],
+    orderProgress: [{ value: 0, target: 3, complete: false }],
+    streak: 1,
+  });
+  const { columns } = await state(page);
+  const slot = await point(page, { slot: 0 });
+  const cell = await point(page, { cell: row * columns + column });
+  await page.mouse.click(slot.x, slot.y);
+  await page.mouse.click(cell.x, cell.y);
+  await expect(page.locator('#v-goal')).toHaveText('★ Streak 1 → 2/2');
+  await page.locator('#btn-place').click();
+  await expect(page.locator('#v-goal')).toHaveText('★ Streak 2 ✓');
+
+  // The next plate is in hand already: two taps on one cell place it.
+  const free = (await state(page)).board.findIndex((p, i) => !p && i !== row * columns + column);
+  const next = await point(page, { cell: free });
+  await page.mouse.click(next.x, next.y);
+  await page.mouse.click(next.x, next.y);
+  await expect.poll(async () => (await state(page)).moveNumber).toBe(2);
+});
 
 test('level cells stay at least 44 px on a short phone screen', async ({ page, viewport }) => {
   await page.setViewportSize({ width: viewport!.width, height: 560 });

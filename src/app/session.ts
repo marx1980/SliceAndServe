@@ -10,7 +10,7 @@ import type {
   PlacePlateCommand,
   ToolCommand,
 } from '../game/model/types';
-import { masteryMet, playOutcome } from '../game/progression/mastery';
+import { masteryMet } from '../game/progression/mastery';
 import { levelHash } from '../game/analysis/receipt';
 import { dialogueFor, type DialogueLine } from '../content/dialogue';
 import { isToolCommand, sameCommand } from '../game/rules/apply';
@@ -18,10 +18,13 @@ import { createInitialState } from '../game/generation/expand';
 import { History } from '../game/history/history';
 import { LEVELS } from '../content/levels';
 import { LESSONS, lessonById, type Lesson } from '../content/tutorials';
+import { BAKERY_AREAS, isRestored, type BakeryArea } from '../content/bakery';
+import { RECIPES, type Recipe } from '../content/recipes';
 import { endlessLevel } from '../game/modes/generate';
 import { activePuzzle } from './puzzles';
 import {
   clearSuspended,
+  completedCount,
   loadProgress,
   loadSuspended,
   saveSuspended,
@@ -43,6 +46,18 @@ export interface SessionEvent {
 
 type Listener = (e: SessionEvent) => void;
 
+/** What the last win earned, for the result screen. */
+export interface WinReward {
+  /** Results that beat an earlier win. A first win has nothing to beat. */
+  better: { moves: boolean; score: boolean; streak: boolean };
+  recipe: Recipe | null;
+  /** The bakery area this win opened. */
+  opened: BakeryArea | null;
+}
+
+/** Where Continue on the home screen leads: back to the game on the board, or to a level. */
+export type ContinueTarget = { kind: 'resume' } | { kind: 'level'; id: string };
+
 /** Glue between the rules engine, history, settings and save data. No rendering here. */
 export class GameSession {
   settings: Settings = loadSettings();
@@ -55,6 +70,7 @@ export class GameSession {
   endless: EndlessRun = { seed: '', stage: 0, banked: 0 };
   /** Running tutorial lesson and the index of the step the player must do next. */
   tutorial: { lesson: Lesson; step: number } | null = null;
+  reward: WinReward | null = null;
   private listeners: Listener[] = [];
 
   constructor() {
@@ -122,8 +138,18 @@ export class GameSession {
     });
   }
 
-  get hasSuspended(): boolean {
-    return this.history.length > 1;
+  /** A game that is under way: at least one move made and not over. */
+  get inProgress(): boolean {
+    return this.mode !== 'tutorial' && this.history.length > 1 && this.state.status === 'playing';
+  }
+
+  /** The game on the board while it is under way, else the next level not won yet. */
+  get continueTarget(): ContinueTarget {
+    if (this.inProgress) return { kind: 'resume' };
+    const won = (id: string): boolean => this.progress.levels[id]?.completed === true;
+    const last = LEVELS.findIndex((l) => l.id === this.progress.lastLevel);
+    const open = [...LEVELS.slice(Math.max(0, last)), ...LEVELS].find((l) => !won(l.id));
+    return { kind: 'level', id: open?.id ?? this.progress.lastLevel };
   }
 
   private newState(level: LevelDefinition): GameState {
@@ -326,20 +352,24 @@ export class GameSession {
 
   /** What a winning timeline looked like, for mode scoring: moves, score, best streak, peak occupancy. */
   winStats(): { moves: number; score: number; streak: number; peak: number } {
-    const o = playOutcome(this.level, this.state.ruleset.trayMode, this.history.moves);
-    const cells = this.state.playable.filter(Boolean).length;
+    const plates = this.history
+      .statesToCursor()
+      .slice(1)
+      .map((s) => s.board.filter(Boolean).length);
     return {
       moves: this.state.moveNumber,
-      score: o.score,
-      streak: o.maxStreak,
-      peak: cells - o.minEmpty,
+      score: this.state.score,
+      streak: this.bestStreak(),
+      peak: Math.max(0, ...plates),
     };
   }
 
   private recordWinFor(state: GameState): void {
+    const before = this.progress;
+    const stats = this.winStats();
     if (this.mode === 'campaign') {
       const hats = this.hatsFor(state);
-      this.progress = recordWin(this.progress, this.level.id, state.moveNumber, hats);
+      this.progress = recordWin(before, this.level.id, stats, hats);
     } else if (this.mode === 'endless') {
       const total = this.endless.banked + state.score;
       const e = this.progress.modes.endless;
@@ -365,9 +395,34 @@ export class GameSession {
         };
       }
     } else if (this.mode !== 'zen' && this.mode !== 'pass') {
-      this.progress = recordModeWin(this.progress, this.level.id, this.winStats());
+      this.progress = recordModeWin(this.progress, this.level.id, stats);
     }
+    if (this.mode !== 'tutorial') {
+      const cakes = state.completedCakes.reduce((a, b) => a + b, 0);
+      this.progress = { ...this.progress, cakesServed: this.progress.cakesServed + cakes };
+    }
+    this.reward = this.rewardFor(before, stats);
     saveProgress(this.progress);
+  }
+
+  private rewardFor(before: Progress, win: ReturnType<GameSession['winStats']>): WinReward {
+    const { id } = this.level;
+    const old = this.mode === 'campaign' ? before.levels[id] : before.modes.results[id];
+    const beats = (now: number, best: number | undefined): boolean => !!best && now > best;
+    const campaign = this.mode === 'campaign';
+    const isNew = campaign && !before.levels[id]?.completed;
+    const wins = completedCount(this.progress);
+    return {
+      better: {
+        moves: !!old && old.bestMoves > 0 && win.moves < old.bestMoves,
+        score: beats(win.score, old?.bestScore),
+        streak: beats(win.streak, old?.bestStreak),
+      },
+      recipe: (isNew && RECIPES.find((r) => r.levelId === id)) || null,
+      opened:
+        (isNew && BAKERY_AREAS.find((a) => isRestored(a, wins) && !isRestored(a, wins - 1))) ||
+        null,
+    };
   }
 
   /** Hats earned by the winning timeline at the cursor. The first hat is the win itself. */

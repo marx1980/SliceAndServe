@@ -15,6 +15,8 @@ export interface Settings {
   /** When on, a tap first previews the placement and a second tap confirms. */
   confirmPlacement: boolean;
   soundVolume: number;
+  /** A short buzz for a finished cake, on devices that can. */
+  vibration: boolean;
   language: Language;
   /** Compare each move with the solver's recommendation after it is played. */
   teachMe: boolean;
@@ -26,6 +28,8 @@ export interface Settings {
 export interface LevelProgress {
   completed: boolean;
   bestMoves: number;
+  bestScore: number;
+  bestStreak: number;
   /** Second hat: finished within the suggested move count. */
   hatMoves: boolean;
   /** Third hat: the level's mastery goal. */
@@ -85,6 +89,8 @@ export interface Progress {
   seenDialogue: string[];
   lastLevel: string;
   endingSeen: boolean;
+  /** Cakes of every won puzzle, in all modes. */
+  cakesServed: number;
 }
 
 export const hatCount = (p: LevelProgress | undefined): number =>
@@ -103,6 +109,7 @@ export function defaultSettings(): Settings {
     animation: reduced ? 'off' : 'normal',
     confirmPlacement: true,
     soundVolume: 0.6,
+    vibration: true,
     language: 'en',
     teachMe: false,
     skipDialogue: false,
@@ -119,6 +126,7 @@ export function defaultProgress(): Progress {
     seenDialogue: [],
     lastLevel: 'L01',
     endingSeen: false,
+    cakesServed: 0,
   };
 }
 
@@ -150,12 +158,15 @@ export function migrateSettings(raw: unknown): Settings | null {
       typeof raw.soundVolume === 'number'
         ? Math.max(0, Math.min(1, raw.soundVolume))
         : d.soundVolume,
+    vibration: raw.vibration !== false,
     language: raw.language === 'hr' ? 'hr' : 'en',
     teachMe: raw.teachMe === true,
     skipDialogue: raw.skipDialogue === true,
     plateTheme: raw.plateTheme === 'pastel' ? 'pastel' : 'classic',
   };
 }
+
+const count = (v: unknown): number => (typeof v === 'number' && v >= 0 ? v : 0);
 
 const RESUMABLE: readonly string[] = ['daily', 'endless', 'zen', 'rescue', 'recipe', 'pass'];
 
@@ -178,13 +189,12 @@ function migrateModes(raw: unknown): ModeProgress {
   if (isObject(raw.results)) {
     for (const [id, v] of Object.entries(raw.results)) {
       if (!isObject(v)) continue;
-      const n = (x: unknown): number => (typeof x === 'number' && x >= 0 ? x : 0);
       m.results[id] = {
         completed: v.completed === true,
-        bestMoves: n(v.bestMoves),
-        bestScore: n(v.bestScore),
-        bestStreak: n(v.bestStreak),
-        lowPeak: n(v.lowPeak),
+        bestMoves: count(v.bestMoves),
+        bestScore: count(v.bestScore),
+        bestStreak: count(v.bestStreak),
+        lowPeak: count(v.lowPeak),
       };
     }
   }
@@ -227,7 +237,10 @@ export function migrateProgress(raw: unknown): Progress | null {
     const oldHats = typeof v.hats === 'number' ? v.hats : 0;
     levels[id] = {
       completed,
-      bestMoves: typeof v.bestMoves === 'number' ? v.bestMoves : 0,
+      bestMoves: count(v.bestMoves),
+      // Best score, best streak and cakes served were added within version 3; older saves start at 0.
+      bestScore: count(v.bestScore),
+      bestStreak: count(v.bestStreak),
       hatMoves: raw.schemaVersion === 1 ? completed && oldHats >= 2 : v.hatMoves === true,
       hatMastery: raw.schemaVersion === 1 ? false : v.hatMastery === true,
     };
@@ -247,6 +260,7 @@ export function migrateProgress(raw: unknown): Progress | null {
       : [],
     lastLevel: typeof raw.lastLevel === 'string' ? raw.lastLevel : 'L01',
     endingSeen: raw.endingSeen === true,
+    cakesServed: count(raw.cakesServed),
   };
 }
 
@@ -287,7 +301,7 @@ export const saveProgress = (p: Progress): void => save(PROGRESS_KEY, p);
 export function recordWin(
   p: Progress,
   levelId: string,
-  moves: number,
+  r: { moves: number; score: number; streak: number },
   hats: { moves: boolean; mastery: boolean },
 ): Progress {
   const prev = p.levels[levelId];
@@ -297,7 +311,9 @@ export function recordWin(
       ...p.levels,
       [levelId]: {
         completed: true,
-        bestMoves: prev && prev.bestMoves > 0 ? Math.min(prev.bestMoves, moves) : moves,
+        bestMoves: prev && prev.bestMoves > 0 ? Math.min(prev.bestMoves, r.moves) : r.moves,
+        bestScore: Math.max(prev?.bestScore ?? 0, r.score),
+        bestStreak: Math.max(prev?.bestStreak ?? 0, r.streak),
         hatMoves: (prev?.hatMoves ?? false) || hats.moves,
         hatMastery: (prev?.hatMastery ?? false) || hats.mastery,
       },
