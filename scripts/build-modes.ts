@@ -1,16 +1,16 @@
-import { writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { findSolution } from '../src/game/analysis/solver';
 import { createInitialState } from '../src/game/generation/expand';
-import { buildWithRetry, type GenSpec } from '../src/game/modes/generate';
-import type { DailyEntry } from '../src/game/modes/daily';
+import { buildWithRetry } from '../src/game/modes/generate';
 import { checkRescue, rescueFromState } from '../src/game/modes/rescue';
 import type { LevelDefinition, OrderDefinition, TrayMode } from '../src/game/model/types';
 import { applyCommand, legalMoves } from '../src/game/rules/engine';
 import { AGENTS } from '../src/game/simulation/agents/agents';
 import { runBatch } from '../src/game/simulation/play';
 
-// Usage: npm run build-modes
-// Regenerates src/content/modes.json: the daily pool, recipe challenges and rescue boards.
+// Usage: npm run build-modes [-- recipes rescue]  (default: both; the other part is kept)
+// Regenerates src/content/modes.json: the recipe challenges and rescue boards, easiest first. Existing
+// puzzles are kept; delete one from the file to build it anew.
 // Every entry is checked with the real solver in both tray models before it is kept.
 const OUT = 'src/content/modes.json';
 const modes: TrayMode[] = ['slot', 'batch'];
@@ -21,86 +21,6 @@ function line(level: LevelDefinition, mode: TrayMode, budget = 60_000): number |
 }
 
 const any = (count: number): OrderDefinition => ({ kind: 'complete-any', count });
-
-interface Tier {
-  tier: 1 | 2 | 3;
-  want: number;
-  spec: Omit<GenSpec, 'id' | 'title' | 'seed'>;
-  band: [number, number];
-}
-
-const TIERS: Tier[] = [
-  {
-    tier: 1,
-    want: 12,
-    band: [0.85, 1],
-    spec: {
-      rows: 4,
-      columns: 5,
-      cakes: [3, 3, 3, 3],
-      start: 4,
-      minSlices: 2,
-      maxSlices: 4,
-      maxFlavorsPerPlate: 3,
-      orders: [any(6)],
-    },
-  },
-  {
-    tier: 2,
-    want: 18,
-    band: [0.7, 0.92],
-    spec: {
-      rows: 4,
-      columns: 5,
-      cakes: [3, 3, 3, 3],
-      start: 4,
-      minSlices: 2,
-      maxSlices: 4,
-      maxFlavorsPerPlate: 3,
-      orders: [any(8)],
-    },
-  },
-  {
-    tier: 3,
-    want: 12,
-    band: [0.5, 0.8],
-    spec: {
-      rows: 4,
-      columns: 5,
-      cakes: [3, 3, 3, 3, 3],
-      start: 5,
-      minSlices: 2,
-      maxSlices: 4,
-      maxFlavorsPerPlate: 3,
-      orders: [any(10)],
-    },
-  },
-];
-
-function buildDaily(): DailyEntry[] {
-  const pool: DailyEntry[] = [];
-  for (const t of TIERS) {
-    let kept = 0;
-    for (let i = 0; kept < t.want && i < 600; i++) {
-      const level = buildWithRetry(
-        { ...t.spec, id: `daily-${t.tier}-${i}`, title: 'Daily', seed: `daily:${t.tier}:${i}` },
-        1,
-      );
-      if (!level) continue;
-      const slotLine = line(level, 'slot');
-      const batchLine = line(level, 'batch');
-      if (slotLine === null || batchLine === null) continue;
-      const rec = runBatch(level, AGENTS['human-error']!, 'slot', 0, 40);
-      const rate = rec.filter((r) => r.won).length / rec.length;
-      if (rate < t.band[0] || rate > t.band[1]) continue;
-      pool.push({ tier: t.tier, level, slotLine, batchLine });
-      kept++;
-    }
-    console.log(`tier ${t.tier}: ${kept}/${t.want}`);
-    if (kept < t.want) process.exitCode = 1;
-  }
-  return pool;
-}
 
 function layoutOf(level: LevelDefinition): LevelDefinition {
   const s = createInitialState(level);
@@ -162,6 +82,7 @@ function buildRecipes(): LevelDefinition[] {
 }
 
 function buildRescue(): LevelDefinition[] {
+  if (old.rescue.length >= 10) return old.rescue;
   const out: LevelDefinition[] = [];
   // Crowd the board on purpose: always take the placement that leaves the fewest empty cells, as
   // long as the solver still finds a win afterwards. The result is a near-full, still winnable board.
@@ -205,31 +126,42 @@ function buildRescue(): LevelDefinition[] {
   return out;
 }
 
-// Usage: npm run build-modes [-- daily recipes rescue]  (default: all; others are kept from the existing file)
-import { existsSync, readFileSync } from 'node:fs';
-const want = process.argv.slice(2).filter((x) => ['daily', 'recipes', 'rescue'].includes(x));
+/** Easiest first, by how often the ordinary agent wins. The numbers follow the order, ids stay. */
+function byDifficulty(levels: LevelDefinition[]): LevelDefinition[] {
+  const wins = (level: LevelDefinition): number =>
+    modes.reduce(
+      (sum, m) =>
+        sum + runBatch(level, AGENTS['human-error']!, m, 0, 300).filter((r) => r.won).length,
+      0,
+    );
+  return levels
+    .map((level) => ({ level, wins: wins(level) }))
+    .sort((a, b) => b.wins - a.wins)
+    .map(({ level }, i) => ({ ...level, title: String(i + 1) }));
+}
+
+interface Content {
+  recipes: LevelDefinition[];
+  rescue: LevelDefinition[];
+}
+const want = process.argv.slice(2).filter((x) => ['recipes', 'rescue'].includes(x));
 const run = (k: string): boolean => want.length === 0 || want.includes(k);
-const old = existsSync(OUT)
-  ? (JSON.parse(readFileSync(OUT, 'utf8')) as {
-      daily: DailyEntry[];
-      recipes: LevelDefinition[];
-      rescue: LevelDefinition[];
-    })
-  : { daily: [], recipes: [], rescue: [] };
-const daily = run('daily') ? buildDaily() : old.daily;
-console.log('daily', daily.length);
+const read = (): Content =>
+  existsSync(OUT)
+    ? (JSON.parse(readFileSync(OUT, 'utf8')) as Content)
+    : { recipes: [], rescue: [] };
+const old = read();
 const recipes = run('recipes') ? buildRecipes() : old.recipes;
 console.log('recipes', recipes.length);
 const rescue = run('rescue') ? buildRescue() : old.rescue;
 console.log('rescue', rescue.length);
 // Re-read before writing so stages run in parallel processes do not overwrite each other.
-const now = existsSync(OUT) ? (JSON.parse(readFileSync(OUT, 'utf8')) as typeof old) : old;
+const now = read();
 writeFileSync(
   OUT,
   JSON.stringify({
-    daily: run('daily') ? daily : now.daily,
-    recipes: run('recipes') ? recipes : now.recipes,
-    rescue: run('rescue') ? rescue : now.rescue,
+    recipes: run('recipes') ? byDifficulty(recipes) : now.recipes,
+    rescue: run('rescue') ? byDifficulty(rescue) : now.rescue,
   }),
 );
 if ((run('recipes') && recipes.length < 12) || (run('rescue') && rescue.length < 10))

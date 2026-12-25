@@ -308,7 +308,7 @@ input[type='range'] {
 }
 .button-row {
   display: flex;
-  gap: 6px;
+  gap: 8px;
 }
 .button-row .btn {
   flex: 1;
@@ -528,26 +528,84 @@ input[type='range'] {
   width: 56px;
   height: 49px;
 }
+/* A drawing of the bakery. Its ground and clouds run on to the edges of a wide or a tall box. */
+.scene {
+  container-type: size;
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  background: linear-gradient(#bfe0ee, #fdf0d5);
+}
+.scene > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* In a tall box a quarter of the free height goes to the ground and the rest to the sky. */
+  height: calc(100cqh - max(0px, 100cqh - 69cqw) / 4);
+  overflow: visible;
+}
+#bakery-scene {
+  flex: none;
+  height: clamp(140px, 30dvh, 240px);
+  border: 2px solid var(--edge);
+  border-radius: 12px;
+}
 #bakery-body {
   display: grid;
   gap: 8px;
 }
 .area {
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 8px;
   padding: 8px;
   border: 2px solid var(--edge);
   border-radius: 12px;
-  opacity: 0.6;
 }
-.area.restored {
-  opacity: 1;
-  background: var(--panel);
-}
-.area .need {
+.area .name {
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
+}
+.area small {
+  display: block;
+  font-size: 0.85rem;
+}
+/* One of two styles, as a picture */
+.pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 68px;
+  padding: 2px;
+  border: 2px solid var(--edge);
+  border-radius: 10px;
+  background: #dfeef0;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.pick > svg {
+  display: block;
+  width: 100%;
+  height: 52px;
+}
+.pick[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.pick:disabled {
+  border-color: var(--edge);
+  box-shadow: none;
+  filter: grayscale(1);
+  opacity: 0.5;
+  cursor: default;
+}
+.pick:focus-visible,
+.scene:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
 }
 #story-text {
   font-size: 1.1rem;
@@ -573,23 +631,88 @@ input[type='range'] {
   height: 8px;
   border-radius: 50%;
 }
-.mode-group {
-  margin: 8px 0;
-}
-.mode-group h3 {
-  margin: 4px 0;
-}
-.mode-group input,
-.mode-group textarea {
-  width: 100%;
-  box-sizing: border-box;
-  font: inherit;
-  padding: 6px;
-}
-.mode-group .chips {
+/* Modes: a card for each, and the options of one */
+.mode-cards,
+.mode-options {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+  flex-direction: column;
+  gap: 8px;
+}
+.mode-cards > *,
+.mode-options > * {
+  flex: none;
+}
+.mode-options .row {
+  margin: 0;
+}
+.mode-card {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 4px 12px 4px 8px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.mode-card .art > svg {
+  display: block;
+  width: 52px;
+  height: 44px;
+}
+.mode-grid,
+.mode-days {
+  display: grid;
+  gap: 8px;
+}
+.mode-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.mode-grid .btn {
+  padding-inline: 4px;
+}
+.mode-days {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.mode-days .btn,
+.mode-options .button-row .btn {
+  padding-inline: 4px;
+  font-size: clamp(0.85rem, 4.2vw, 1rem);
+  white-space: nowrap;
+}
+.mode-days .btn:first-child {
+  grid-column: 1 / -1;
+}
+.daily-cake {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.daily-cake svg {
+  width: 96px;
+  height: 96px;
+}
+.seed {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
+}
+.seed input,
+.seed textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 2px solid var(--edge);
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 400;
+}
+#rescue-note:empty {
+  display: none;
 }
 
 #lesson {
@@ -639,17 +762,42 @@ input[type='range'] {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+/* The bakery with the way to its next area under it, as one card */
 .home-art {
-  flex: 1 1 96px;
-  min-height: 96px;
-  position: relative;
+  flex: 1 1 140px;
+  min-height: 140px;
+  display: flex;
+  flex-direction: column;
+  border: 2px solid var(--edge);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--panel);
 }
-.home-art img {
-  position: absolute;
-  inset: 0;
+#home-bakery {
+  flex: 1;
+  min-height: 0;
   width: 100%;
-  height: 100%;
-  object-fit: contain;
+  border: 0;
+  cursor: pointer;
+}
+#home-bakery:focus-visible {
+  outline-offset: -4px;
+}
+#home-area {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+}
+#home-area > div:first-child {
+  display: contents;
+}
+#home-area > div:first-child span {
+  order: 1;
+}
+#home-area .bar {
+  flex: 1;
 }
 .home .btn {
   background: var(--panel);
@@ -676,9 +824,17 @@ input[type='range'] {
   min-height: 56px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
+  padding-inline: 8px 12px;
   text-align: left;
+}
+#home-daily-cake svg {
+  display: block;
+  width: 44px;
+  height: 44px;
+}
+#home-daily-name {
+  flex: 1;
 }
 #home-daily strong {
   font-weight: inherit;
@@ -693,11 +849,18 @@ input[type='range'] {
 }
 .home-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 .home-grid .btn {
-  padding-inline: 4px;
+  padding: 4px;
+  line-height: 1.25;
+}
+.home-grid small {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
 
 /* A name with its count over a bar */
@@ -721,10 +884,57 @@ input[type='range'] {
   background: var(--good);
 }
 
+/* "Daily Bake · 25 December" fits one line in both languages. */
+#result-title {
+  font-size: clamp(1rem, 5.3vw, 1.2rem);
+}
+
 /* What a win earned */
 #result-reward {
   display: flex;
   gap: 8px;
+}
+/* One mark for each move of a Daily Bake; filled when it finished a cake */
+#result-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 3px;
+}
+#result-marks i {
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--edge);
+  border-radius: 50%;
+}
+#result-marks .cake {
+  border-color: #e5484d;
+  background: #e5484d;
+}
+/* A slice joins the daily cake */
+.reward .new {
+  transform-origin: 50px 50px;
+  animation: slice-in 0.6s 0.3s ease-out both;
+}
+@keyframes slice-in {
+  from {
+    transform: scale(0);
+  }
+  70% {
+    transform: scale(1.12);
+  }
+}
+#result-choice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 8px;
+}
+#result-choice > small {
+  grid-column: 1 / -1;
+}
+#result-choice .pick {
+  width: auto;
+  padding: 6px 4px;
+  line-height: 1.2;
 }
 .reward {
   flex: 1 1 0;
@@ -743,12 +953,24 @@ input[type='range'] {
   display: grid;
   place-items: center;
   height: 56px;
-  font-size: 40px;
-  line-height: 1;
 }
-.reward .art svg {
+.reward .art > svg {
   width: 64px;
   height: 56px;
+}
+/* Alone in its row: the picture beside the words, to save height */
+.reward:only-child {
+  display: grid;
+  grid-template-columns: auto auto;
+  place-content: center;
+  gap: 0 12px;
+  text-align: left;
+}
+.reward:only-child .art {
+  grid-row: 1 / 3;
+}
+.reward:only-child small {
+  align-self: end;
 }
 .rows > div dd.note {
   margin-left: auto;

@@ -18,13 +18,12 @@ import { createInitialState } from '../game/generation/expand';
 import { History } from '../game/history/history';
 import { LEVELS } from '../content/levels';
 import { LESSONS, lessonById, type Lesson } from '../content/tutorials';
-import { BAKERY_AREAS, isRestored, type BakeryArea } from '../content/bakery';
-import { RECIPES, type Recipe } from '../content/recipes';
+import { RECIPES, type DailyRecipe } from '../content/recipes';
 import { endlessLevel } from '../game/modes/generate';
 import { activePuzzle } from './puzzles';
+import { allHats, dailyRecipes, openPieces } from './rewards';
 import {
   clearSuspended,
-  completedCount,
   loadProgress,
   loadSuspended,
   saveSuspended,
@@ -50,9 +49,15 @@ type Listener = (e: SessionEvent) => void;
 export interface WinReward {
   /** Results that beat an earlier win. A first win has nothing to beat. */
   better: { moves: boolean; score: boolean; streak: boolean };
-  recipe: Recipe | null;
-  /** The bakery area this win opened. */
-  opened: BakeryArea | null;
+  recipe: DailyRecipe | null;
+  /** Ids of the bakery area and the decoration this win opened. */
+  opened: string[];
+  /** Hats this win added to the total. */
+  hats: number;
+  /** Cakes served in this game. */
+  cakes: number;
+  /** This Daily Bake was won for the first time and put a slice on the daily cake. */
+  newSlice: boolean;
 }
 
 /** Where Continue on the home screen leads: back to the game on the board, or to a level. */
@@ -64,7 +69,7 @@ export class GameSession {
   progress: Progress = loadProgress();
   level: LevelDefinition = LEVELS[0] as LevelDefinition;
   history: History;
-  /** Which mode the current puzzle belongs to. Only campaign puzzles touch hats and the bakery. */
+  /** Which mode the current puzzle belongs to. */
   mode: ModeId = 'campaign';
   /** Running Endless Service session: seed, stage and score banked from cleared stages. */
   endless: EndlessRun = { seed: '', stage: 0, banked: 0 };
@@ -406,23 +411,43 @@ export class GameSession {
   }
 
   private rewardFor(before: Progress, win: ReturnType<GameSession['winStats']>): WinReward {
+    const now = this.progress;
     const { id } = this.level;
     const old = this.mode === 'campaign' ? before.levels[id] : before.modes.results[id];
-    const beats = (now: number, best: number | undefined): boolean => !!best && now > best;
-    const campaign = this.mode === 'campaign';
-    const isNew = campaign && !before.levels[id]?.completed;
-    const wins = completedCount(this.progress);
+    const beats = (value: number, best: number | undefined): boolean => !!best && value > best;
+    const firstWin = this.mode === 'campaign' && !before.levels[id]?.completed;
+    const wereOpen = openPieces(before);
+    const recipes = dailyRecipes(now);
     return {
       better: {
         moves: !!old && old.bestMoves > 0 && win.moves < old.bestMoves,
         score: beats(win.score, old?.bestScore),
         streak: beats(win.streak, old?.bestStreak),
       },
-      recipe: (isNew && RECIPES.find((r) => r.levelId === id)) || null,
-      opened:
-        (isNew && BAKERY_AREAS.find((a) => isRestored(a, wins) && !isRestored(a, wins - 1))) ||
+      recipe:
+        (firstWin && RECIPES.find((r) => r.levelId === id)) ||
+        (recipes.length > dailyRecipes(before).length && recipes.at(-1)) ||
         null,
+      opened: openPieces(now).filter((piece) => !wereOpen.includes(piece)),
+      hats: allHats(now) - allHats(before),
+      cakes: now.cakesServed - before.cakesServed,
+      newSlice: this.mode === 'daily' && !old?.completed,
     };
+  }
+
+  /** One entry for each plate placed on the way to the cursor: whether it finished a cake. */
+  moveMarks(): boolean[] {
+    const marks: boolean[] = [];
+    const cakes = (s: GameState): number => s.completedCakes.reduce((a, b) => a + b, 0);
+    this.history.statesToCursor().forEach((state, i, all) => {
+      const last = all[i - 1];
+      if (!last) return;
+      const made = cakes(state) > cakes(last);
+      // A cake finished with a tool counts for the plate placed before it.
+      if (state.moveNumber > last.moveNumber || marks.length === 0) marks.push(made);
+      else if (made) marks[marks.length - 1] = true;
+    });
+    return marks;
   }
 
   /** Hats earned by the winning timeline at the cursor. The first hat is the win itself. */

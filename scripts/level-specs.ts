@@ -1,3 +1,4 @@
+import { SHAPES } from '../src/content/shapes';
 import type { OrderDefinition, ToolId } from '../src/game/model/types';
 
 /** Authoring skeleton for a campaign level; the tuner picks the seed and fine-tunes the knobs. */
@@ -32,29 +33,12 @@ const SM: ToolId[] = ['server', 'mitt'];
 const SMS: ToolId[] = ['server', 'mitt', 'spoon'];
 const ALL: ToolId[] = ['server', 'mitt', 'spoon', 'bin'];
 
-const SHEET = ['####', '####', '####'];
-const PLUS = ['.##.', '####', '####', '.##.'];
-const DIAMOND = ['..#..', '.###.', '#####', '.###.', '..#..'];
-const FLOWER = ['.###.', '##.##', '#####', '.#.#.'];
-const HOURGLASS = ['####', '.##.', '.##.', '.##.', '####'];
-const FRAME = ['####', '#..#', '#..#', '#..#', '####'];
-const WINDOWS = ['#####', '#.#.#', '#####'];
-const HEART = ['##.##', '#####', '.###.', '..#..'];
-const TABLE = ['#####', '#####', '.##..', '.##..'];
-const SOFA = ['##.##', '##.##', '#####', '..#..'];
-const SLANT = ['.###', '####', '####', '###.'];
-const CLOUD = ['.###.', '#####', '.####', '..##.'];
-const CORNER = ['.###', '####', '####', '####'];
-const COUNTER = ['#####', '#####', '#####'];
-const SQUARE = ['####', '####', '####', '####'];
-const HALL = ['.###.', '#####', '#####', '.###.'];
-
 /** L04 to L30. Chapter 1 ends at L15 (customer event), chapter 2 at L30 (town festival). */
 export const SPECS: LevelSpec[] = [
   {
     id: 'L04',
     title: 'Birthday Party',
-    mask: SHEET,
+    mask: SHAPES.SHEET,
     flavors: 4,
     orders: [any(6)],
     tools: [],
@@ -63,7 +47,7 @@ export const SPECS: LevelSpec[] = [
   {
     id: 'L05',
     title: 'Festival',
-    mask: SLANT,
+    mask: SHAPES.SLANT,
     flavors: 5,
     orders: [distinct(4)],
     tools: [],
@@ -72,7 +56,7 @@ export const SPECS: LevelSpec[] = [
   {
     id: 'L06',
     title: 'Double Batch',
-    mask: HOURGLASS,
+    mask: SHAPES.HOURGLASS,
     flavors: 4,
     orders: [any(8)],
     tools: SRV,
@@ -81,7 +65,7 @@ export const SPECS: LevelSpec[] = [
   {
     id: 'L07',
     title: 'Rush Hour',
-    mask: CORNER,
+    mask: SHAPES.CORNER,
     flavors: 5,
     orders: [flavor(S, 2), flavor(C, 1), any(7)],
     tools: SRV,
@@ -90,7 +74,7 @@ export const SPECS: LevelSpec[] = [
   {
     id: 'L08',
     title: 'Plus Plate',
-    mask: PLUS,
+    mask: SHAPES.PLUS,
     flavors: 4,
     orders: [any(9)],
     tools: SRV,
@@ -99,7 +83,7 @@ export const SPECS: LevelSpec[] = [
   {
     id: 'L09',
     title: 'Rainbow Tray',
-    mask: COUNTER,
+    mask: SHAPES.COUNTER,
     flavors: 5,
     orders: [distinct(4), any(8)],
     tools: SM,
@@ -108,7 +92,7 @@ export const SPECS: LevelSpec[] = [
   {
     id: 'L10',
     title: 'Sunday Special',
-    mask: CLOUD,
+    mask: SHAPES.CLOUD,
     flavors: 5,
     orders: [distinct(4), any(8)],
     tools: SM,
@@ -117,7 +101,7 @@ export const SPECS: LevelSpec[] = [
   {
     id: 'L11',
     title: 'Lunch Crowd',
-    mask: TABLE,
+    mask: SHAPES.TABLE,
     flavors: 5,
     orders: [any(9)],
     tools: SM,
@@ -126,7 +110,7 @@ export const SPECS: LevelSpec[] = [
   {
     id: 'L12',
     title: 'Quiet Afternoon',
-    mask: SQUARE,
+    mask: SHAPES.SQUARE,
     flavors: 5,
     orders: [any(8)],
     tools: SMS,
@@ -135,7 +119,7 @@ export const SPECS: LevelSpec[] = [
   {
     id: 'L13',
     title: 'Critic Calling',
-    mask: HEART,
+    mask: SHAPES.HEART,
     flavors: 4,
     orders: [flavor(S, 2), flavor(Lm, 1), any(9)],
     tools: SMS,
@@ -144,7 +128,7 @@ export const SPECS: LevelSpec[] = [
   {
     id: 'L14',
     title: 'Sofia Tastes',
-    mask: SHEET,
+    mask: SHAPES.SHEET,
     flavors: 5,
     orders: [distinct(5)],
     tools: SMS,
@@ -153,7 +137,7 @@ export const SPECS: LevelSpec[] = [
   {
     id: 'L15',
     title: 'Grand Reopening',
-    mask: HALL,
+    mask: SHAPES.HALL,
     flavors: 6,
     orders: [flavor(B, 1), any(9)],
     tools: ALL,
@@ -162,7 +146,7 @@ export const SPECS: LevelSpec[] = [
   {
     id: 'L16',
     title: 'Fresh Start',
-    mask: DIAMOND,
+    mask: SHAPES.DIAMOND,
     flavors: 4,
     orders: [any(10)],
     tools: ALL,
@@ -171,7 +155,7 @@ export const SPECS: LevelSpec[] = [
   {
     id: 'L17',
     title: 'Window Display',
-    mask: FRAME,
+    mask: SHAPES.FRAME,
     flavors: 4,
     orders: [any(7)],
     tools: ALL,
@@ -180,7 +164,7 @@ export const SPECS: LevelSpec[] = [
   {
     id: 'L18',
     title: 'Tea Garden',
-    mask: FLOWER,
+    mask: SHAPES.FLOWER,
     flavors: 5,
     orders: [distinct(5)],
     tools: ALL,
@@ -189,7 +173,7 @@ export const SPECS: LevelSpec[] = [
   {
     id: 'L19',
     title: 'Chocolate Room',
-    mask: SOFA,
+    mask: SHAPES.SOFA,
     flavors: 4,
     orders: [flavor(C, 3), any(9)],
     tools: ALL,
@@ -198,7 +182,7 @@ export const SPECS: LevelSpec[] = [
   {
     id: 'L20',
     title: 'On a Roll',
-    mask: SLANT,
+    mask: SHAPES.SLANT,
     flavors: 5,
     orders: [any(12)],
     tools: ALL,
@@ -207,7 +191,7 @@ export const SPECS: LevelSpec[] = [
   {
     id: 'L21',
     title: 'Delivery Run',
-    mask: HOURGLASS,
+    mask: SHAPES.HOURGLASS,
     flavors: 5,
     orders: [any(8)],
     tools: ALL,
@@ -216,7 +200,7 @@ export const SPECS: LevelSpec[] = [
   {
     id: 'L22',
     title: 'Wedding Planner',
-    mask: COUNTER,
+    mask: SHAPES.COUNTER,
     flavors: 6,
     orders: [flavor(S, 1), flavor(P, 1), flavor(Lm, 1), any(8)],
     tools: ALL,
@@ -225,7 +209,7 @@ export const SPECS: LevelSpec[] = [
   {
     id: 'L23',
     title: 'Tight Squeeze',
-    mask: PLUS,
+    mask: SHAPES.PLUS,
     flavors: 5,
     orders: [any(7)],
     tools: ALL,
@@ -234,7 +218,7 @@ export const SPECS: LevelSpec[] = [
   {
     id: 'L24',
     title: 'Pastry Parade',
-    mask: SQUARE,
+    mask: SHAPES.SQUARE,
     flavors: 6,
     orders: [distinct(6)],
     tools: ALL,
@@ -243,7 +227,7 @@ export const SPECS: LevelSpec[] = [
   {
     id: 'L25',
     title: 'Rival Baker',
-    mask: CORNER,
+    mask: SHAPES.CORNER,
     flavors: 5,
     orders: [flavor(S, 3), flavor(Lm, 2), any(10)],
     tools: ALL,
@@ -252,7 +236,7 @@ export const SPECS: LevelSpec[] = [
   {
     id: 'L26',
     title: 'Rooftop Cafe',
-    mask: WINDOWS,
+    mask: SHAPES.WINDOWS,
     flavors: 4,
     orders: [any(7)],
     tools: ALL,
@@ -261,7 +245,7 @@ export const SPECS: LevelSpec[] = [
   {
     id: 'L27',
     title: 'Slow Sunday',
-    mask: HALL,
+    mask: SHAPES.HALL,
     flavors: 5,
     orders: [any(11)],
     tools: ALL,
@@ -271,7 +255,7 @@ export const SPECS: LevelSpec[] = [
     id: 'L28',
     title: 'Critics Panel',
     // Five orders take three rows on a phone, so this board has four rows at most.
-    mask: HEART,
+    mask: SHAPES.HEART,
     flavors: 5,
     orders: [flavor(S, 1), flavor(C, 1), flavor(Lm, 1), flavor(P, 1), flavor(B, 1)],
     tools: ALL,
@@ -280,7 +264,7 @@ export const SPECS: LevelSpec[] = [
   {
     id: 'L29',
     title: 'Last Order',
-    mask: CLOUD,
+    mask: SHAPES.CLOUD,
     flavors: 5,
     orders: [distinct(5), any(12)],
     tools: ALL,
@@ -289,7 +273,7 @@ export const SPECS: LevelSpec[] = [
   {
     id: 'L30',
     title: 'Town Festival',
-    mask: SQUARE,
+    mask: SHAPES.SQUARE,
     flavors: 6,
     orders: [distinct(6), any(10)],
     tools: ALL,

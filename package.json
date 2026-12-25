@@ -20,6 +20,7 @@
     "tune-levels": "tsx scripts/tune-levels.ts",
     "mastery": "tsx scripts/mastery.ts",
     "build-modes": "tsx scripts/build-modes.ts",
+    "build-daily": "tsx scripts/build-daily.ts",
     "set-targets": "tsx scripts/set-targets.ts"
   },
   "dependencies": {

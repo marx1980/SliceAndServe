@@ -2,8 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GameSession } from '../../app/session';
 import { solve } from '../../game/analysis/solver';
 import { legalMoves } from '../../game/rules/engine';
-import { MODES } from '../../app/puzzles';
-import { dailyLevel } from '../../game/modes/daily';
+import { dailyPuzzle, MODES } from '../../app/puzzles';
 import { passLevel, zenLevel } from '../../game/modes/generate';
 import { loadProgress, migrateProgress } from '../../save/storage';
 
@@ -76,7 +75,7 @@ describe('reopening an Endless run', () => {
 describe('reopening other mode puzzles', () => {
   const zen = zenLevel({ goal: 'distinct', amount: 4, flavors: 4, seed: 'a-b' });
   const puzzles = [
-    ['daily', dailyLevel(MODES.daily, '2026-12-24')!],
+    ['daily', dailyPuzzle('2026-12-24')!],
     ['recipe', MODES.recipes[2]!],
     ['rescue', MODES.rescue[1]!],
     ['zen', zen],

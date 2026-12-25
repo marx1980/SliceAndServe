@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import modesJson from '../../content/modes.json';
-import { findSolution } from '../../game/analysis/solver';
+import { MODES as modes } from '../../app/puzzles';
+import { DAILY } from '../../content/daily';
+import { findSolution, solve } from '../../game/analysis/solver';
 import { createInitialState } from '../../game/generation/expand';
 import { HumanErrorAgent } from '../../game/simulation/agents/agents';
 import { playGame } from '../../game/simulation/play';
@@ -26,26 +27,41 @@ import type { LevelDefinition, TrayMode } from '../../game/model/types';
 import { History } from '../../game/history/history';
 import { migrateProgress } from '../../save/storage';
 
-const modes = modesJson as unknown as {
-  daily: DailyEntry[];
-  recipes: LevelDefinition[];
-  rescue: LevelDefinition[];
-};
 const both: TrayMode[] = ['slot', 'batch'];
 
 describe('mode content is solver-verified in both tray models', () => {
-  it('daily pool covers every tier', () => {
-    for (const tier of [1, 2, 3])
-      expect(modes.daily.filter((e) => e.tier === tier).length).toBeGreaterThanOrEqual(12);
+  it('the daily pool lasts a year without a repeat', () => {
+    // 52 weeks of two easy, three medium and two hard days.
+    for (const [tier, days] of [
+      [1, 2],
+      [2, 3],
+      [3, 2],
+    ] as const)
+      expect(DAILY.filter((e) => e.tier === tier).length).toBeGreaterThanOrEqual(52 * days);
+    const year = new Set(
+      Array.from({ length: 364 }, (_, i) => {
+        const key = new Date(Date.UTC(2026, 11, 27 + i)).toISOString().slice(0, 10);
+        return dailyFor(DAILY, key)!.level.id;
+      }),
+    );
+    expect(year.size).toBe(364);
   });
-  it('every daily puzzle has a replayable winning line in both models', () => {
-    for (const e of modes.daily) {
-      for (const m of both) {
-        const r = findSolution(createInitialState(e.level, { trayMode: m }), 60_000);
-        expect(r.solved, `${e.level.id} ${m}`).toBe(true);
+  it('every daily puzzle can be won in both tray models', () => {
+    for (const { level, slotLine, batchLine } of DAILY) {
+      for (const [trayMode, line] of [
+        ['slot', slotLine],
+        ['batch', batchLine],
+      ] as const) {
+        const r = solve(createInitialState(level, { trayMode }));
+        expect(r.solved, `${level.id} ${trayMode}`).toBe(true);
+        expect(r.moves, `${level.id} ${trayMode}`).toHaveLength(line);
       }
     }
   }, 120_000);
+  it('recipe challenges and rescue boards get harder and are numbered in that order', () => {
+    for (const list of [modes.recipes, modes.rescue])
+      expect(list.map((l) => l.title)).toEqual(list.map((_, i) => String(i + 1)));
+  });
   it('recipe challenges and rescue boards are fixed layouts and solvable in both models', () => {
     expect(modes.recipes).toHaveLength(12);
     expect(modes.rescue.length).toBeGreaterThanOrEqual(10);
@@ -66,8 +82,8 @@ describe('mode content is solver-verified in both tray models', () => {
 
 describe('daily selection', () => {
   it('is deterministic and offline', () => {
-    const a = dailyLevel(modes.daily, '2026-11-08');
-    const b = dailyLevel(modes.daily, '2026-11-08');
+    const a = dailyLevel(DAILY, '2026-11-08');
+    const b = dailyLevel(DAILY, '2026-11-08');
     expect(a).toEqual(b);
     expect(a?.id).toBe('D-2026-11-08');
   });
@@ -78,7 +94,7 @@ describe('daily selection', () => {
     for (let i = 0; i < 7; i++) {
       const d = new Date(Date.UTC(2026, 0, 1 + base + i));
       const key = d.toISOString().slice(0, 10);
-      const e = dailyFor(modes.daily, key) as DailyEntry;
+      const e = dailyFor(DAILY, key) as DailyEntry;
       expect(e.tier).toBe(TIER_BY_WEEKDAY[weekdayOf(key)]);
       ids.add(e.level.id);
     }
@@ -86,7 +102,7 @@ describe('daily selection', () => {
   });
   it('still picks a puzzle for dates before the epoch (wrong device clock)', () => {
     for (const key of ['2025-12-31', '2020-02-29', '1999-01-01']) {
-      expect(dailyFor(modes.daily, key)).not.toBeNull();
+      expect(dailyFor(DAILY, key)).not.toBeNull();
     }
   });
   it('keeps missed puzzles playable for a week', () => {
@@ -154,7 +170,7 @@ describe('endless, zen and pass generation', () => {
 });
 
 describe('rescue conversion and codes', () => {
-  const base = modes.daily[0]!.level;
+  const base = DAILY[0]!.level;
 
   function play(): { states: ReturnType<History['statesToCursor']>; h: History } {
     const h = new History(createInitialState(base));

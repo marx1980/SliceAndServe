@@ -17,8 +17,8 @@ export function plateSvg(places: ReadonlyArray<FlavorDef | null>): string {
     const [x, y] = at(a + Math.PI / 6, 26)
       .split(' ')
       .map(Number) as [number, number];
-    out += `<path d="${wedge}" fill="${css(def.color)}" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/>`;
-    out += `<g transform="translate(${x} ${y})" fill="${css(def.accent)}" stroke="${css(def.accent)}">${MARKS[def.glyph]}</g>`;
+    out += `<g><path d="${wedge}" fill="${css(def.color)}" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/>`;
+    out += `<g transform="translate(${x} ${y})" fill="${css(def.accent)}" stroke="${css(def.accent)}">${MARKS[def.glyph]}</g></g>`;
   });
   return `<svg viewBox="0 0 100 100" aria-hidden="true">${out}</svg>`;
 }

@@ -7,11 +7,15 @@ import {
   describePlate,
   type HintMarks,
 } from '../game/scenes/BoardScene';
+import { BAKERY_AREAS } from '../content/bakery';
+import { bakeryPiece } from '../content/bakeryArt';
+import { DECORATIONS } from '../content/decor';
 import { FLAVORS } from '../content/flavors';
 import { LEVELS } from '../content/levels';
 import { levelNumber, numberedName } from '../content/levels/names';
 import { recipeArt } from '../content/recipeArt';
 import receiptsJson from '../content/receipts.json';
+import { plateSvg } from '../ui/plateSvg';
 import { setVolume } from '../ui/sound';
 import { t } from '../ui/strings';
 import { applyCommand } from '../game/rules/engine';
@@ -31,12 +35,15 @@ import {
   recordRows,
   showEnding,
   showStory,
+  styleChoice,
 } from './panels';
-import { buildHome, dayName, nextArea, todaysPuzzle } from './home';
+import { buildHome, dayName, nextArea, puzzleName } from './home';
 import { createFlights } from './flights';
 import { createToolsUi } from './toolsUi';
 import { addRescue, buildModes } from './modes';
-import { MODES } from './puzzles';
+import { dailyPuzzle, MODES, todayKey } from './puzzles';
+import { allHats, CAKE_SLICES, cakePlaces, cakeSlices } from './rewards';
+import { canShare, dailyShareText, shareText } from './share';
 import { LESSONS } from '../content/tutorials';
 import { rescueFromState } from '../game/modes/rescue';
 import type { LevelDefinition, PuzzleMode, ToolId } from '../game/model/types';
@@ -1007,7 +1014,7 @@ function convertToRescue(from: GameState): void {
     `X${Date.now().toString(36)}`,
     `${session.progress.modes.rescues.length + 1}`,
   );
-  openModes(addRescue(session, level));
+  openModes({ view: 'rescue', code: addRescue(session, level) });
 }
 
 /** Label and value rows for a finished game. */
@@ -1038,6 +1045,13 @@ function resultRows(state: GameState): Array<{ label: string; values: string[]; 
   }
   if (mode === 'endless') add('stage', session.endless.stage);
   add('moves', state.moveNumber, better.moves);
+  const served = (): void => {
+    rows.push({
+      label: L('cakesServed'),
+      values: [String(session.progress.cakesServed)],
+      note: `+${session.reward?.cakes ?? 0}`,
+    });
+  };
   if (won && mode === 'pass') {
     session.passStats().forEach((p, i) => {
       rows.push({
@@ -1045,8 +1059,10 @@ function resultRows(state: GameState): Array<{ label: string; values: string[]; 
         values: [`${L('cakes')} ${p.cakes} · ${L('score')} ${p.score}`],
       });
     });
+    served();
     return rows;
   }
+  if (won && mode === 'zen') served();
   if (mode === 'zen' || (won && mode === 'tutorial')) return rows;
   add(
     'score',
@@ -1058,31 +1074,63 @@ function resultRows(state: GameState): Array<{ label: string; values: string[]; 
     add('streak', w.streak, better.streak);
     add('peak', w.peak);
   }
+  const gained = won ? (session.reward?.hats ?? 0) : 0;
+  if (gained > 0)
+    rows.push({
+      label: L('hats'),
+      values: [`★ ${allHats(session.progress)}`],
+      note: `+${gained}`,
+    });
   return rows;
 }
 
-/** The recipe and the bakery area this win earned, and the way to the next area. */
+/** What this win earned: a slice of the daily cake, a recipe, an area, or a decoration to choose. */
 function renderReward(): void {
-  const { reward } = session;
-  const earned = session.state.status === 'won' && session.mode === 'campaign' ? reward : null;
+  const reward = session.state.status === 'won' ? session.reward : null;
   const root = $('result-reward');
   root.replaceChildren();
-  const tile = (picture: string, label: string, name: string): void => {
+  const tile = (picture: string, label: string, name: string): HTMLElement => {
     const box = document.createElement('div');
     box.className = 'reward';
     const art = document.createElement('span');
     art.className = 'art';
-    // Only the game's own drawings and glyphs come here.
+    // Only the game's own drawings come here.
     art.innerHTML = picture;
     const small = Object.assign(document.createElement('small'), { textContent: label });
     const strong = Object.assign(document.createElement('strong'), { textContent: name });
     box.append(art, small, strong);
     root.appendChild(box);
+    return box;
   };
-  if (earned?.recipe) tile(recipeArt(earned.recipe.id), L('newRecipe'), earned.recipe.name[lang()]);
-  if (earned?.opened) tile(earned.opened.glyph, L('openNow'), earned.opened.name[lang()]);
+  if (reward && session.mode === 'daily') {
+    const slices = cakeSlices(session.progress, reward.newSlice);
+    const cake = tile(plateSvg(cakePlaces(slices)), L('dailyCake'), `${slices}/${CAKE_SLICES}`);
+    if (reward.newSlice && animFactor() > 0)
+      cake.querySelectorAll('svg > g')[slices - 1]?.classList.add('new');
+  }
+  if (reward?.recipe) tile(recipeArt(reward.recipe.id), L('newRecipe'), reward.recipe.name[lang()]);
+  const area = BAKERY_AREAS.find((a) => reward?.opened.includes(a.id));
+  if (area) tile(bakeryPiece(area.id, 'a'), L('openNow'), area.name[lang()]);
   root.hidden = !root.firstChild;
-  const next = earned?.recipe ? nextArea(session) : null;
+
+  const choice = $('result-choice');
+  const decoration = DECORATIONS.find((d) => reward?.opened.includes(d.id));
+  choice.hidden = !decoration;
+  choice.replaceChildren();
+  if (decoration) {
+    const names = { a: decoration.styles.a[lang()], b: decoration.styles.b[lang()] };
+    const small = Object.assign(document.createElement('small'), { textContent: L('decoration') });
+    const picks = styleChoice(session, decoration.id, names, () => undefined);
+    picks.forEach((b, i) => {
+      const name = document.createElement('strong');
+      name.textContent = i === 0 ? names.a : names.b;
+      b.appendChild(name);
+    });
+    choice.append(small, ...picks);
+  }
+
+  const next =
+    reward?.recipe && !decoration && session.mode === 'campaign' ? nextArea(session) : null;
   const bar = $('result-area');
   bar.hidden = !next;
   if (next) progressBar(bar, next.name, next.have, next.need);
@@ -1097,8 +1145,11 @@ function showResult(): void {
     return;
   }
   storyShown = false;
-  $('result-title').textContent =
-    state.status === 'won'
+  const won = state.status === 'won';
+  const daily = won && session.mode === 'daily';
+  $('result-title').textContent = daily
+    ? puzzleName(session)
+    : won
       ? L(session.mode === 'tutorial' ? 'lessonDone' : 'complete')
       : session.mode === 'tutorial'
         ? L('stuck')
@@ -1112,6 +1163,18 @@ function showResult(): void {
   if (!hatsLine.hidden) {
     const earned = session.hatsFor(state);
     hatsLine.textContent = hats(1 + (earned.moves ? 1 : 0) + (earned.mastery ? 1 : 0));
+  }
+  const marks = $('result-marks');
+  marks.hidden = !daily;
+  marks.replaceChildren();
+  if (daily) {
+    const made = session.moveMarks();
+    for (const cake of made) {
+      const dot = document.createElement('i');
+      dot.className = cake ? 'cake' : '';
+      marks.appendChild(dot);
+    }
+    marks.setAttribute('aria-label', `${L('cakes')} ${made.filter(Boolean).length}/${made.length}`);
   }
   rowsList($('result-values'), resultRows(state));
   renderReward();
@@ -1141,7 +1204,20 @@ function showResult(): void {
     if (target.kind === 'level')
       act('level', () => startLevel(target.id)).textContent =
         `${L('level')} ${levelNumber(target.id)}`;
-  } else if (state.status === 'won') {
+  } else if (won) {
+    if (daily && canShare()) {
+      const text = dailyShareText(session, `${location.origin}${location.pathname}`);
+      const share = button(
+        L('share'),
+        () =>
+          void shareText(text).then((how) => {
+            if (how === 'copied') share.textContent = L('copied');
+          }),
+        'btn primary',
+      );
+      share.id = 'result-share';
+      actions.appendChild(share);
+    }
     const next = session.nextLevelId();
     if (next) act('next', () => startLevel(next), true);
     if (session.mode === 'endless') act('next', () => session.nextEndless(), true);
@@ -1189,7 +1265,8 @@ function showResult(): void {
     }
   }
   act('menu', () => openHome());
-  if (session.mode !== 'campaign' && session.mode !== 'tutorial') act('modes', () => openModes());
+  if (session.mode !== 'campaign' && session.mode !== 'tutorial' && !daily)
+    act('modes', () => openModes({ view: session.mode as PuzzleMode }));
   if (
     session.mode === 'campaign' &&
     state.status === 'won' &&
@@ -1361,7 +1438,7 @@ $('home-continue').addEventListener('click', () => {
   if (target.kind === 'level') startLevel(target.id);
 });
 $('home-daily').addEventListener('click', () => {
-  const daily = todaysPuzzle();
+  const daily = dailyPuzzle(todayKey());
   if (daily) startMode(daily, 'daily');
 });
 $('home-levels').addEventListener('click', openLevels);
@@ -1372,10 +1449,17 @@ $('menu-recipes').addEventListener('click', () => {
   buildRecipes(session);
   show('recipes', true);
 });
-$('menu-bakery').addEventListener('click', () => {
-  buildBakery(session, () => undefined);
+/** The home screen behind shows the same picture, so a new style shows there too. */
+function closeBakery(): void {
+  show('bakery', false);
+  if (!$('home').hidden) buildHome(session);
+}
+const openBakery = (): void => {
+  buildBakery(session);
   show('bakery', true);
-});
+};
+$('menu-bakery').addEventListener('click', openBakery);
+$('home-bakery').addEventListener('click', openBakery);
 $('menu-records').addEventListener('click', () => {
   rowsList($('records-rows'), recordRows(session));
   show('records', true);
@@ -1393,8 +1477,8 @@ const modeHandlers = {
   },
   close: () => show('modes', false),
 };
-function openModes(code?: string): void {
-  buildModes(session, modeHandlers, code ? { code } : {});
+function openModes(opts: { view?: PuzzleMode; code?: string } = {}): void {
+  buildModes(session, modeHandlers, opts);
   show('modes', true);
 }
 $('menu-modes').addEventListener('click', () => openModes());
@@ -1409,7 +1493,7 @@ $('lesson-exit').addEventListener('click', () => {
 });
 $('modes-close').addEventListener('click', () => show('modes', false));
 $('recipes-close').addEventListener('click', () => show('recipes', false));
-$('bakery-close').addEventListener('click', () => show('bakery', false));
+$('bakery-close').addEventListener('click', closeBakery);
 $('btn-settings').addEventListener('click', () => {
   buildSettings();
   show('settings', true);
@@ -1451,7 +1535,8 @@ window.addEventListener('keydown', (ev) => {
       'home',
     ]) {
       if (!$(id).hidden) {
-        show(id, false);
+        if (id === 'bakery') closeBakery();
+        else show(id, false);
         return;
       }
     }

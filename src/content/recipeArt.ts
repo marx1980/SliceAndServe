@@ -1,4 +1,5 @@
-/** Small drawings of the 30 recipes, 64 x 56 units each, drawn from a few shared shapes. */
+/** Small drawings of the recipes, 64 x 56 units each, drawn from a few shared shapes. */
+import { box, dot, line, oval, path } from '../ui/svg';
 
 const INK = '#5a3a1e';
 const CREAM = '#fff3d6';
@@ -6,20 +7,6 @@ const CHOC = '#6b3f22';
 const PASTRY = '#e3ad5f';
 const BERRY = '#d8404a';
 const LEAF = '#5da35f';
-
-const attrs = (a: Record<string, string | number>): string =>
-  Object.entries(a)
-    .map(([k, v]) => ` ${k}="${v}"`)
-    .join('');
-const path = (d: string, fill: string, more: Record<string, string | number> = {}): string =>
-  `<path d="${d}" fill="${fill}"${attrs(more)}/>`;
-const line = (d: string, color: string, width: number): string =>
-  path(d, 'none', { stroke: color, 'stroke-width': width, 'stroke-linecap': 'round' });
-const oval = (x: number, y: number, rx: number, ry: number, fill: string): string =>
-  `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${fill}"/>`;
-const dot = (x: number, y: number, r: number, fill: string): string => oval(x, y, r, r, fill);
-const box = (x: number, y: number, w: number, h: number, fill: string, r = 0): string =>
-  `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}"/>`;
 
 const PLATE = `<ellipse cx="32" cy="48" rx="29" ry="6.5" fill="#fff" stroke="#d2c1a0" stroke-width="1.5"/>`;
 
@@ -400,6 +387,129 @@ const ART: Readonly<Record<string, string>> = {
     dot(24, 45, 1.5, '#fff') +
     dot(40, 45, 1.5, '#f2c94c') +
     dot(50, 44, 1.5, '#fff'),
+  // Kings' cake
+  d01:
+    oval(32, 39, 24, 9, '#c98a3c') +
+    oval(32, 35, 24, 10, PASTRY) +
+    line('M32 26q8 4 6 18M32 26q-8 4 -6 18M32 26q17 2 19 11M32 26q-17 2 -19 11', '#b5793f', 1.5) +
+    path('M22 24l-2 -14l6 5l6 -8l6 8l6 -5l-2 14z', '#f2c94c') +
+    dot(32, 19, 2, BERRY),
+  // Krafna
+  d02:
+    oval(32, 35, 21, 13, '#d9923f') +
+    oval(32, 37, 21, 4, CREAM) +
+    oval(32, 29, 19, 9, '#e8a854') +
+    dot(32, 24, 4, BERRY) +
+    sugar([
+      [20, 27],
+      [25, 24],
+      [39, 25],
+      [44, 28],
+      [27, 30],
+      [37, 31],
+      [32, 33],
+    ]),
+  // Lemon tart
+  d03:
+    wedge('#ffe27a', [
+      ['#f7d14e', 9],
+      [PASTRY, 6],
+    ]) +
+    oval(41, 23, 8, 4.5, '#fff7cf') +
+    oval(41, 22.5, 6, 3.2, '#f2c94c') +
+    line('M41 20v5M36.5 21.500l9 2M36.5 23.500l9 -2', '#fff7cf', 1),
+  // Rhubarb pie
+  d04:
+    path('M9 34h46l-5 12h-36z', '#c98a3c') +
+    oval(32, 34, 24, 8, PASTRY) +
+    oval(32, 33.5, 20, 6, '#e77c93') +
+    line('M18 31l24 7M24 28.500l24 7M46 31l-24 7M40 28.500l-24 7', PASTRY, 2.6),
+  // Strawberry cake
+  d05:
+    wedge('#f9c6cb', [
+      ['#f3a9b0', 5],
+      ['#f4d69a', 6],
+      ['#ef8b92', 3],
+      ['#f4d69a', 6],
+    ]) +
+    path('M38 13q7 -4 9 2q1 7 -6 10q-6 -4 -3 -12z', BERRY) +
+    path('M38 13q3 -5 8 -1q-4 3 -8 1z', LEAF) +
+    dot(41, 17, 0.8, '#ffe9a8') +
+    dot(44, 19, 0.8, '#ffe9a8'),
+  // Cherry pie
+  d06:
+    path('M9 34h46l-5 12h-36z', '#c98a3c') +
+    oval(32, 34, 24, 8, PASTRY) +
+    oval(32, 33.5, 20, 6, '#a3222e') +
+    line('M20 30v7M28 28v11M36 28v11M44 30v7M13 33.500h38', PASTRY, 2.4) +
+    cherry(32, 25),
+  // Ice-cream cake
+  d07:
+    slab('#f6d9a0', [
+      ['#f1c987', 4],
+      ['#f3a9bd', 7],
+      ['#cdeccf', 7],
+      [CHOC, 5],
+    ]) +
+    path('M15 26q3 6 5 0q2 8 5 0q3 5 5 0q2 7 5 0q3 5 5 0q2 6 5 0q2 5 4 0v-1h-34z', '#fff3d6') +
+    ball(32, 14, 7, '#f3a9bd', '#fbd3dd') +
+    path('M39 8l6 -7l3 5l-6 7z', PASTRY),
+  // Blueberry muffin
+  d08:
+    path('M17 30h30l-4 18h-22z', '#7fb7e6') +
+    line('M24 31l2 16M32 31v16M40 31l-2 16', '#5f97c9', 1.4) +
+    path('M13 31q-2 -8 7 -9q3 -10 13 -9q9 0 12 9q9 2 6 9z', PASTRY) +
+    dot(24, 24, 2.6, '#3f5fb5') +
+    dot(33, 19, 2.6, '#3f5fb5') +
+    dot(41, 25, 2.6, '#3f5fb5') +
+    dot(31, 27, 2.2, '#3f5fb5'),
+  // Plum dumplings
+  d09:
+    ball(20, 37, 10, '#ecd3a2', '#fbeecb') +
+    ball(44, 37, 10, '#ecd3a2', '#fbeecb') +
+    ball(32, 27, 11, '#ecd3a2', '#fbeecb') +
+    path('M32 29m-5.5 0a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0 -11 0z', '#6d3f8f') +
+    dot(32, 29, 2, '#c98a3c') +
+    sugar([
+      [17, 33],
+      [22, 32],
+      [42, 33],
+      [47, 34],
+      [27, 20],
+      [36, 20],
+    ]),
+  // Pumpkin pie
+  d10:
+    wedge('#e8862e', [
+      ['#d9741f', 10],
+      ['#c98a3c', 6],
+    ]) +
+    ball(39, 22, 6, '#fffaf0', '#fff') +
+    path('M36 18q3 -6 6 0z', '#fffaf0'),
+  // Chestnut cake
+  d11:
+    slab('#a8794f', [
+      ['#a8794f', 5],
+      [CREAM, 4],
+      ['#8a5a36', 6],
+      [CREAM, 4],
+      ['#8a5a36', 6],
+    ]) +
+    line('M24 18q3 -4 7 -1t7 -1t4 1', '#d9b083', 3) +
+    path('M29 14q0 -7 5 -8q5 1 5 8q-5 3 -10 0z', '#6b3f22') +
+    path('M29 14q5 3 10 0q-1 2 -5 2t-5 -2z', '#e6cfa4'),
+  // Gingerbread
+  d12:
+    dot(32, 15, 8, '#b5713a') +
+    path(
+      'M14 24q0 -4 4 -4h28q4 0 4 4t-4 4h-6l5 15q1 4 -3 5t-5 -3l-5 -9l-5 9q-1 4 -5 3t-3 -5l5 -15h-6q-4 0 -4 -4z',
+      '#b5713a',
+    ) +
+    dot(29, 14, 1.2, '#fff') +
+    dot(35, 14, 1.2, '#fff') +
+    line('M28.5 18q3.5 3 7 0M17 22v4M47 22v4M24 42l5 2M40 42l-5 2', '#fff', 1.4) +
+    dot(32, 25, 1.6, BERRY) +
+    dot(32, 31, 1.6, LEAF),
 };
 
 /** The drawing as SVG markup. It is decoration: the recipe's name always stands next to it. */

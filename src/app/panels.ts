@@ -1,11 +1,20 @@
 import type { GameSession } from './session';
-import { BAKERY_AREAS, isRestored } from '../content/bakery';
-import { FAMILY_NAMES, RECIPES, type RecipeFamily } from '../content/recipes';
+import { allHats, bakeryLook, CAKE_SLICES, dailyBakes, dailyRecipes, openPieces } from './rewards';
+import { BAKERY_AREAS } from '../content/bakery';
+import { bakeryPiece, bakeryScene } from '../content/bakeryArt';
+import { DECORATIONS } from '../content/decor';
+import {
+  DAILY_RECIPES,
+  FAMILY_NAMES,
+  RECIPES,
+  type DailyRecipe,
+  type RecipeFamily,
+} from '../content/recipes';
 import { SPEAKER_NAMES, type DialogueLine } from '../content/dialogue';
 import { LEVELS } from '../content/levels';
 import { levelNumber } from '../content/levels/names';
 import { recipeArt } from '../content/recipeArt';
-import { completedCount, totalHats } from '../save/storage';
+import { completedCount, totalHats, type BakeryStyle, type Progress } from '../save/storage';
 import { t } from '../ui/strings';
 import type { MasteryGoal } from '../game/model/types';
 
@@ -38,64 +47,133 @@ export function goalLabel(
   }
 }
 
-/** Recipe book: one stamp per level, grouped by family. Locked stamps show only a mark. */
+const levelDone = (p: Progress, levelId: string): boolean => p.levels[levelId]?.completed === true;
+
+/** Recipes from levels and daily cakes as "4/42". */
+export const recipeCount = (p: Progress): string =>
+  `${RECIPES.filter((r) => levelDone(p, r.levelId)).length + dailyRecipes(p).length}/${RECIPES.length + DAILY_RECIPES.length}`;
+
+/** Open areas and decorations of the bakery as "3/17". */
+export const pieceCount = (p: Progress): string =>
+  `${openPieces(p).length}/${BAKERY_AREAS.length + DECORATIONS.length}`;
+
+/** Recipe book: one stamp per level and daily cake. Locked stamps show only where they come from. */
 export function buildRecipes(session: GameSession): void {
   const lang = session.settings.language;
+  const { progress } = session;
   const body = $('recipes-body');
   body.replaceChildren();
-  const done = (levelId: string): boolean => session.progress.levels[levelId]?.completed === true;
-  const got = RECIPES.filter((r) => done(r.levelId)).length;
-  $('recipes-title').textContent = `${t(lang, 'recipes')} ${got}/${RECIPES.length}`;
-  const families = Object.keys(FAMILY_NAMES) as RecipeFamily[];
-  for (const family of families) {
-    const list = RECIPES.filter((r) => r.family === family);
-    const have = list.filter((r) => done(r.levelId)).length;
-    const group = el('section', { className: 'recipe-group' });
-    group.appendChild(el('h3', {}, `${FAMILY_NAMES[family][lang]} ${have}/${list.length}`));
+  $('recipes-title').textContent = `${t(lang, 'recipes')} ${recipeCount(progress)}`;
+  const group = (
+    name: string,
+    stamps: Array<{ recipe: DailyRecipe | null; from: string }>,
+  ): void => {
+    const have = stamps.filter((s) => s.recipe).length;
     const chips = el('div', { className: 'stamps' });
-    for (const r of list) {
-      const ok = done(r.levelId);
-      const stamp = el('div', { className: `stamp${ok ? ' got' : ''}` });
-      if (ok) stamp.innerHTML = recipeArt(r.id);
-      stamp.append(ok ? r.name[lang] : `${t(lang, 'level')} ${levelNumber(r.levelId)}`);
+    for (const { recipe, from } of stamps) {
+      const stamp = el('div', { className: `stamp${recipe ? ' got' : ''}` });
+      if (recipe) stamp.innerHTML = recipeArt(recipe.id);
+      stamp.append(recipe ? recipe.name[lang] : from);
       chips.appendChild(stamp);
     }
-    group.appendChild(chips);
-    body.appendChild(group);
-  }
+    body.appendChild(
+      el(
+        'section',
+        { className: 'recipe-group' },
+        el('h3', {}, `${name} ${have}/${stamps.length}`),
+        chips,
+      ),
+    );
+  };
+  for (const family of Object.keys(FAMILY_NAMES) as RecipeFamily[])
+    group(
+      FAMILY_NAMES[family][lang],
+      RECIPES.filter((r) => r.family === family).map((r) => ({
+        recipe: levelDone(progress, r.levelId) ? r : null,
+        from: `${t(lang, 'level')} ${levelNumber(r.levelId)}`,
+      })),
+    );
+  const cakes = dailyRecipes(progress);
+  group(
+    t(lang, 'dailyCakes'),
+    DAILY_RECIPES.map((_, i) => ({
+      recipe: cakes[i] ?? null,
+      from: `${t(lang, 'dailyCake')} ${i + 1}`,
+    })),
+  );
 }
 
-/** Bakery: seven areas that restore as levels are completed; each restored area has two styles. */
-export function buildBakery(session: GameSession, onChange: () => void): void {
+/** Two pictures to choose from, for an area or a decoration. */
+export function styleChoice(
+  session: GameSession,
+  id: string,
+  names: Record<BakeryStyle, string>,
+  onPick: (style: BakeryStyle) => void,
+): HTMLButtonElement[] {
+  const now = session.progress.bakeryStyles[id] ?? 'a';
+  const buttons = (['a', 'b'] as const).map((style) => {
+    const b = el('button', { type: 'button', className: 'pick' });
+    b.innerHTML = bakeryPiece(id, style);
+    b.setAttribute('aria-label', names[style]);
+    b.setAttribute('aria-pressed', String(style === now));
+    b.addEventListener('click', () => {
+      session.setBakeryStyle(id, style);
+      for (const other of buttons) other.setAttribute('aria-pressed', String(other === b));
+      onPick(style);
+    });
+    return b;
+  });
+  return buttons;
+}
+
+/** Bakery: the picture, and every area and decoration with its two styles. */
+export function buildBakery(session: GameSession): void {
   const lang = session.settings.language;
-  const body = $('bakery-body');
-  body.replaceChildren();
-  const completed = completedCount(session.progress);
-  $('bakery-title').textContent = `${t(lang, 'bakery')} ${completed}/${LEVELS.length}`;
-  for (const area of BAKERY_AREAS) {
-    const restored = isRestored(area, completed);
-    const card = el('div', { className: `area${restored ? ' restored' : ''}` });
-    card.appendChild(el('span', { className: 'glyph' }, restored ? area.glyph : '🔒'));
-    card.appendChild(el('span', { className: 'name' }, area.name[lang]));
-    if (restored) {
-      const style = session.progress.bakeryStyles[area.id] ?? 'a';
-      const seg = el('div', { className: 'seg' });
-      for (const key of ['a', 'b'] as const) {
-        const b = el('button', { type: 'button' }, area.styles[key][lang]);
-        b.setAttribute('aria-pressed', String(style === key));
-        b.addEventListener('click', () => {
-          session.setBakeryStyle(area.id, key);
-          buildBakery(session, onChange);
-          onChange();
-        });
-        seg.appendChild(b);
-      }
-      card.appendChild(seg);
-    } else {
-      card.appendChild(el('span', { className: 'need' }, `${completed}/${area.restoredAt}`));
-    }
-    body.appendChild(card);
-  }
+  const { progress } = session;
+  const wins = completedCount(progress);
+  const hats = allHats(progress);
+  const look = bakeryLook(progress);
+  $('bakery-title').textContent = `${t(lang, 'bakery')} ${pieceCount(progress)}`;
+  const paint = (): void => {
+    $('bakery-scene').innerHTML = bakeryScene(bakeryLook(session.progress));
+  };
+  paint();
+  const row = (
+    id: string,
+    need: string,
+    names: Record<BakeryStyle, string>,
+    title: (style: BakeryStyle) => [string, string],
+  ): HTMLElement => {
+    const style = look(id);
+    const name = el('strong');
+    const small = el('small');
+    const label = (s: BakeryStyle): void => {
+      [name.textContent, small.textContent] = title(s);
+    };
+    label(style ?? 'a');
+    if (!style) small.textContent = need;
+    const buttons = styleChoice(session, id, names, (s) => {
+      label(s);
+      paint();
+    });
+    for (const b of buttons) b.disabled = !style;
+    return el(
+      'div',
+      { className: `area${style ? ' restored' : ''}` },
+      el('span', { className: 'name' }, name, small),
+      ...buttons,
+    );
+  };
+  const areas = BAKERY_AREAS.map((a) => {
+    const names = { a: a.styles.a[lang], b: a.styles.b[lang] };
+    const need = `${t(lang, 'levels')} ${wins}/${a.restoredAt}`;
+    return row(a.id, need, names, (s) => [a.name[lang], names[s]]);
+  });
+  const decorations = DECORATIONS.map((d) => {
+    const names = { a: d.styles.a[lang], b: d.styles.b[lang] };
+    return row(d.id, `★ ${hats}/${d.hats}`, names, (s) => [names[s], '']);
+  });
+  $('bakery-body').replaceChildren(...areas, ...decorations);
 }
 
 /** Fills a `.progress` element: a name, its count and a bar. */
@@ -115,12 +193,10 @@ export function recordRows(session: GameSession): Array<{ label: string; values:
   const all = [...Object.values(levels), ...Object.values(modes.results)];
   const top = (pick: (r: { bestScore: number; bestStreak: number }) => number): number =>
     Math.max(0, ...all.map(pick));
-  const daily = Object.entries(modes.results).filter(
-    ([id, r]) => id.startsWith('D-') && r.completed,
-  );
+  const bakes = dailyBakes(session.progress);
   const rows: Array<[string, string | number]> = [
     ['levels', `${completedCount(session.progress)}/${LEVELS.length}`],
-    ['hats', `${totalHats(session.progress)}/${LEVELS.length * 3}`],
+    ['hats', allHats(session.progress)],
     ['cakesServed', cakesServed],
     ['longestStreak', top((r) => r.bestStreak)],
     [
@@ -130,7 +206,8 @@ export function recordRows(session: GameSession): Array<{ label: string; values:
         modes.endless.bestScore,
       ),
     ],
-    ['dailyBakes', daily.length],
+    ['dailyBakes', bakes],
+    ['dailyCakes', Math.floor(bakes / CAKE_SLICES)],
     ['bestStage', modes.endless.bestStage],
   ];
   return rows.map(([key, value]) => ({ label: t(lang, key), values: [String(value)] }));
