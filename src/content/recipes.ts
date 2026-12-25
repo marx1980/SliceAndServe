@@ -59,3 +59,24 @@ export const RECIPES: readonly Recipe[] = ROWS.map(([family, en, hr], i) => ({
   family,
   name: { en, hr },
 }));
+
+export type DailyRecipe = Pick<Recipe, 'id' | 'name'>;
+
+/** Seasonal recipes for finished daily cakes, one for each month from January. */
+export const DAILY_RECIPES: readonly DailyRecipe[] = [
+  ['Kings’ cake', 'Kraljevski kolač'],
+  ['Krafna', 'Krafna'],
+  ['Lemon tart', 'Tart od limuna'],
+  ['Rhubarb pie', 'Pita od rabarbare'],
+  ['Strawberry cake', 'Torta od jagoda'],
+  ['Cherry pie', 'Pita od višanja'],
+  ['Ice-cream cake', 'Sladoledna torta'],
+  ['Blueberry muffin', 'Muffin s borovnicama'],
+  ['Plum dumplings', 'Knedle sa šljivama'],
+  ['Pumpkin pie', 'Pita od bundeve'],
+  ['Chestnut cake', 'Torta od kestena'],
+  ['Gingerbread', 'Medenjak'],
+].map(([en, hr], i) => ({
+  id: `d${String(i + 1).padStart(2, '0')}`,
+  name: { en: en as string, hr: hr as string },
+}));

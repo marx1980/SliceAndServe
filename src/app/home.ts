@@ -1,14 +1,15 @@
 import type { GameSession } from './session';
-import { progressBar } from './panels';
-import { MODES } from './puzzles';
-import { todayKey } from './modes';
+import { pieceCount, progressBar, recipeCount } from './panels';
+import { dailyPuzzle, todayKey } from './puzzles';
+import { allHats, bakeryLook, cakePlaces, cakeSlices, CAKE_SLICES, modeHats } from './rewards';
 import { BAKERY_AREAS, isRestored } from '../content/bakery';
+import { bakeryScene } from '../content/bakeryArt';
 import { LEVELS } from '../content/levels';
 import { numberedName } from '../content/levels/names';
-import { RECIPES } from '../content/recipes';
-import { dailyLevel, parseDateKey } from '../game/modes/daily';
-import type { LevelDefinition } from '../game/model/types';
-import { completedCount, totalHats, type Language } from '../save/storage';
+import { LESSONS } from '../content/tutorials';
+import { parseDateKey } from '../game/modes/daily';
+import { completedCount, type Language } from '../save/storage';
+import { plateSvg } from '../ui/plateSvg';
 import { t } from '../ui/strings';
 
 const $ = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
@@ -50,8 +51,6 @@ export function nextArea(
     : null;
 }
 
-export const todaysPuzzle = (): LevelDefinition | null => dailyLevel(MODES.daily, todayKey());
-
 /** Fills the home screen from the saved progress. The buttons are wired once, in main.ts. */
 export function buildHome(session: GameSession): void {
   const lang = session.settings.language;
@@ -61,38 +60,44 @@ export function buildHome(session: GameSession): void {
   const text = (id: string, value: string): void => {
     $(id).textContent = value;
   };
+  const tile = (id: string, label: string, value: string): void => {
+    const small = document.createElement('small');
+    small.textContent = value;
+    $(id).replaceChildren(label, ' ', small);
+  };
 
-  text('home-hats', `★ ${totalHats(progress)}/${LEVELS.length * 3}`);
-  $('home-hats').setAttribute(
-    'aria-label',
-    `${L('hats')} ${totalHats(progress)}/${LEVELS.length * 3}`,
-  );
+  text('home-hats', `★ ${allHats(progress)}`);
+  $('home-hats').setAttribute('aria-label', `${L('hats')} ${allHats(progress)}`);
   $('home-settings').setAttribute('aria-label', L('settings'));
+
+  $('home-bakery').innerHTML = bakeryScene(bakeryLook(progress));
+  $('home-bakery').setAttribute('aria-label', L('bakery'));
+  const area = nextArea(session);
+  $('home-area').hidden = !area;
+  if (area) progressBar($('home-area'), area.name, area.have, area.need);
 
   const target = session.continueTarget;
   const level = target.kind === 'level' ? LEVELS.find((l) => l.id === target.id) : undefined;
   text('home-continue-label', L(target.kind === 'resume' || wins > 0 ? 'continue' : 'play'));
   text('home-continue-name', level ? numberedName(level, lang) : puzzleName(session));
 
-  const area = nextArea(session);
-  $('home-area').hidden = !area;
-  if (area) progressBar($('home-area'), area.name, area.have, area.need);
-
-  const daily = todaysPuzzle();
+  const daily = dailyPuzzle(todayKey());
   $('home-daily').hidden = !daily;
   if (daily) {
     const best = progress.modes.results[daily.id];
+    const slices = cakeSlices(progress);
+    $('home-daily-cake').innerHTML = plateSvg(cakePlaces(slices));
+    $('home-daily-cake').setAttribute('aria-label', `${L('dailyCake')} ${slices}/${CAKE_SLICES}`);
     text('home-daily-title', L('daily'));
     text('home-daily-date', dayName(daily.title, lang));
     text('home-daily-state', best?.completed ? `${L('moves')} ${best.bestMoves} ✓` : L('play'));
   }
 
-  const open = BAKERY_AREAS.filter((a) => isRestored(a, wins)).length;
-  const recipes = RECIPES.filter((r) => progress.levels[r.levelId]?.completed).length;
-  text('home-levels', `${L('levels')} ${wins}/${LEVELS.length}`);
-  text('menu-modes', L('modes'));
-  text('menu-recipes', `${L('recipes')} ${recipes}/${RECIPES.length}`);
-  text('menu-bakery', `${L('bakery')} ${open}/${BAKERY_AREAS.length}`);
-  text('menu-records', L('records'));
-  text('menu-tutorial', L('tutorials'));
+  const lessons = progress.modes.tutorials.length;
+  tile('home-levels', L('levels'), `${wins}/${LEVELS.length}`);
+  tile('menu-modes', L('modes'), `★ ${modeHats(progress)}`);
+  tile('menu-recipes', L('recipes'), recipeCount(progress));
+  tile('menu-bakery', L('bakery'), pieceCount(progress));
+  tile('menu-records', L('records'), `${L('cakes')} ${progress.cakesServed}`);
+  tile('menu-tutorial', L('tutorials'), `${lessons}/${LESSONS.length}`);
 }

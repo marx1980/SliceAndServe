@@ -5,26 +5,15 @@ The order follows the reviews of the build on 2026-12-23 and 2026-12-24. The cor
 
 ## NEXT
 
-### 14. Rewards
+### 15. Playtest
 Status: NEXT
-Every mode adds to one bakery that the player can see. No coins, no lives, no random prizes, no streak that can be lost.
-- One drawn bakery on the home screen. Wins light up its areas; hats open decorations, with two to choose from each time. Hats are counted, never spent, and the other modes give some too.
-- The daily cake: each Daily Bake adds a slice, six slices on any six days make a cake and a seasonal recipe.
-- Share a Daily Bake result as a short text: moves, streak and one mark per move.
-- A new Daily Bake pool by the rules of the rebalance. Today 42 puzzles repeat after 42 days, and every loss of the ordinary agent comes from too few plates.
-- Recipe Challenges in order of difficulty.
-- Modes screen with one card per mode.
+Five people play L01 to L10 without help.
 
-Done when: every mode adds to something on the home screen.
+Done when: they can say why they lost, and they choose to play on.
 
 ---
 
 ## QUEUED
-
-### 15. Playtest
-Five people play L01 to L10 without help.
-
-Done when: they can say why they lost, and they choose to play on.
 
 ### 16. New mechanics
 About one every seven levels: locked plate, double-layer slice, cooling rack. Two order types: orders in a set sequence, and orders to keep cells free.
@@ -103,7 +92,7 @@ Nine faults found in the review of 2026-12-23:
 - The serving streak is the main combo: it sets score, energy and the label on the board, the header shows it, and lesson Streak teaches it. A chain in the same move adds to it.
 - Third hats ask for a streak, a score or free spaces. Between 12% and 55% of ordinary wins earn one; the old goals for chains and for not using tools are gone.
 - `simulate:check` also tests the cause of losses, the share of wins that earn the third hat, the gap between the one-move and the two-move agent, and that L30 is harder than L11.
-- Not touched: in Daily Bake and Recipe Challenges every loss of the ordinary agent still comes from too few plates.
+- Not touched: in Recipe Challenges every loss of the ordinary agent still comes from too few plates. Daily Bake had the same fault until step 14.
 
 ### 13. First minutes and feel (DONE)
 - A new player starts on the first lesson board, so the first tap is a move. A game under way opens on its board. Everyone else gets the home screen.
@@ -115,6 +104,16 @@ Nine faults found in the review of 2026-12-23:
 - Names: Tool instead of Energy, New plates (One by one, Three at once) instead of Tray (Slot, Batch), Verified instead of Solver-confirmed, Croatian level names in `src/content/levels/names.ts`. The code keeps slot, batch and energy.
 - Recipe pictures are drawn in `src/content/recipeArt.ts`. Best score and best streak per level, cakes served and a vibration setting are in the save.
 - On screens up to 700 px high a hint takes the place of the tools row, so the board stays larger.
+
+### 14. Rewards (DONE)
+Every mode adds to one bakery that the player can see. No coins, no lives, no random prizes, no streak that can be lost.
+- The home screen shows the bakery as one drawing (`src/content/bakeryArt.ts`): seven areas that light up with wins, and ten decorations that open at 5 to 86 hats. Each has two styles to choose from, in the win dialog when a decoration opens and later in the bakery screen.
+- Hats are counted, never spent. Besides the levels, each Daily Bake, Recipe Challenge and shipped Rescue board gives one hat, and each of the first ten Endless stages. Zen Kitchen and Pass-the-Cake add to the cakes served, which the home screen shows too.
+- Daily cake: each Daily Bake adds a slice, and any six days make a cake with one of twelve seasonal recipes, starting with the month of the first bake. All of this is worked out from the saved results, so the save did not change.
+- A won Daily Bake shows one mark per move and can be shared as text: date, moves, streak, marks and the address of the game. Where the device has no share sheet, the text is copied.
+- New Daily Bake pool: 364 puzzles, a year without a repeat, on the 16 shapes of the campaign with twice the cakes the order needs. The ordinary agent wins about 92%, 84% and 75% on the three tiers, and at least 80% of its losses are a full board.
+- Recipe Challenges and Rescue boards go from easy to hard. Their ids did not change, so saved results stay.
+- Modes screen: one card per mode with its hats; the options of a mode open from its card.
 
 ---
 
@@ -137,8 +136,9 @@ Nine faults found in the review of 2026-12-23:
 - Live at https://marx1980.github.io/SliceAndServe/. Every push to main deploys (`.github/workflows/pages.yml`).
 - `sw.js` is written by the build (`vite.config.ts`, template in `scripts/service-worker.js`). A new release takes over once all open tabs of the old one are closed; until then a page opened online already loads the new files.
 - Search limits are node counts, never time, so a position gets the same answer on every device.
-- Mode content: `npm run build-modes` rebuilds `modes.json` (add `-- daily`, `recipes` or `rescue` for one part). Every shipped entry is solver-checked in both tray models. Daily difficulty tiers are checked against the ordinary agent's win rate.
-- Mode puzzles never touch hats, the recipe book or the bakery.
+- Mode content: `npm run build-modes` rebuilds `modes.json` (add `-- recipes` or `-- rescue` for one part). Every shipped entry is solver-checked in both tray models.
+- Daily pool: `npm run build-daily` fills `daily.json` up to 364 puzzles (about 40 minutes on four cores for all of them). An entry holds only a tier, a shape, the kind and size of the orders and a seed; `src/content/daily.ts` makes the level from it. A change to those rules, to `SHAPES`, to `supply()` or to the generator changes every puzzle, so run it again with `-- --force`.
+- Lessons give no hats, no recipes and nothing in the bakery.
 - Rescue conversion keeps the remaining orders, tray and queue; in batch mode a partly used tray becomes a fresh tray, so imported boards are re-checked in the player's current tray model.
-- Tutorial lessons live in `src/content/tutorials.ts` as fixed layouts; progress is stored in `modes.tutorials`. They never touch hats, the bakery or campaign progress.
+- Tutorial lessons live in `src/content/tutorials.ts` as fixed layouts; progress is stored in `modes.tutorials`. They never touch campaign progress.
 

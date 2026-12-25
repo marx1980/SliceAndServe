@@ -303,11 +303,12 @@ test('suspend and resume: the timeline survives a reload', async ({ page }) => {
 test('recipe book and bakery list their collections', async ({ page }) => {
   await page.locator('#btn-menu').click();
   await page.locator('#menu-recipes').click();
-  await expect(page.locator('#recipes-body .stamp')).toHaveCount(30);
-  await expect(page.locator('#recipes-title')).toContainText('0/30');
+  await expect(page.locator('#recipes-body .stamp')).toHaveCount(42);
+  await expect(page.locator('#recipes-title')).toContainText('0/42');
   await page.locator('#recipes-close').click();
   await page.locator('#menu-bakery').click();
-  await expect(page.locator('#bakery-body .area')).toHaveCount(7);
+  await expect(page.locator('#bakery-body .area')).toHaveCount(17);
+  await expect(page.locator('#bakery-title')).toContainText('0/17');
   await page.locator('#bakery-close').click();
 });
 
@@ -338,14 +339,18 @@ test('a hat is shown for the mastery goal', async ({ page }) => {
   await expect(page.locator('#v-goal')).toContainText('★');
 });
 
-async function openModes(page: Page) {
+const MODES = ['daily', 'endless', 'zen', 'recipe', 'rescue', 'pass'] as const;
+
+/** Opens the options of one mode from its card. */
+async function openMode(page: Page, mode: (typeof MODES)[number]) {
   await page.locator('#btn-menu').click();
   await page.locator('#menu-modes').click();
-  await expect(page.locator('#modes')).toBeVisible();
+  await page.locator(`[data-mode="${mode}"]`).click();
+  await expect(page.locator('#modes-back')).toBeVisible();
 }
 
 test('modes: Zen Kitchen shows no score', async ({ page }) => {
-  await openModes(page);
+  await openMode(page, 'zen');
   await page.locator('#start-zen').click();
   await expect(page.locator('#modes')).toBeHidden();
   await expect(page.locator('#level-title')).toContainText('Zen Kitchen');
@@ -353,7 +358,7 @@ test('modes: Zen Kitchen shows no score', async ({ page }) => {
 });
 
 test('modes: Endless Service starts at stage 1 and is solver-checked', async ({ page }) => {
-  await openModes(page);
+  await openMode(page, 'endless');
   await page.locator('#mode-seed').fill('pie');
   await page.locator('#start-endless').click();
   await expect(page.locator('#level-title')).toContainText('Stage 1');
@@ -366,7 +371,7 @@ test('modes: Endless Service starts at stage 1 and is solver-checked', async ({ 
 test('modes: the daily puzzle for a date is fixed and listed for a week', async ({ page }) => {
   await page.goto('/?e2e=1&today=2026-11-08');
   await expect(page.locator('#stage canvas')).toBeVisible();
-  await openModes(page);
+  await openMode(page, 'daily');
   await expect(page.locator('[data-day]')).toHaveCount(7);
   await page.locator('[data-day="2026-11-08"]').click();
   await expect(page.locator('#level-title')).toContainText('Daily Bake');
@@ -375,14 +380,14 @@ test('modes: the daily puzzle for a date is fixed and listed for a week', async 
 });
 
 test('modes: recipe challenge shows the whole queue', async ({ page }) => {
-  await openModes(page);
+  await openMode(page, 'recipe');
   await page.locator('[data-puzzle="C01"]').click();
   await expect(page.locator('#queue')).toBeVisible();
   expect(await page.locator('#queue .qplate').count()).toBeGreaterThan(3);
 });
 
 test('modes: Pass-the-Cake alternates players and undo hands the turn back', async ({ page }) => {
-  await openModes(page);
+  await openMode(page, 'pass');
   await page.locator('#start-pass').click();
   await expect(page.locator('#v-goal')).toContainText('Player 1');
   const s = await state(page);
@@ -398,19 +403,24 @@ test('modes: Pass-the-Cake alternates players and undo hands the turn back', asy
 });
 
 test('modes: a bad Rescue code is rejected', async ({ page }) => {
-  await openModes(page);
+  await openMode(page, 'rescue');
   await page.locator('#rescue-code').fill('not a code');
   await page.locator('#rescue-import').click();
   await expect(page.locator('#rescue-note')).toContainText('Invalid code');
 });
 
-test('modes screen fits the width with no horizontal scroll', async ({ page }) => {
-  await openModes(page);
-  const overflow = await page.evaluate(() => {
-    const panel = document.querySelector('#modes .panel') as HTMLElement;
-    return panel.scrollWidth - panel.clientWidth;
-  });
-  expect(overflow).toBeLessThanOrEqual(0);
+test('modes: a card for each, and every mode leads back to the cards', async ({ page }) => {
+  await page.locator('#btn-menu').click();
+  await page.locator('#menu-modes').click();
+  await expect(page.locator('.mode-card')).toHaveCount(MODES.length);
+  await expect(page.locator('#modes-back')).toBeHidden();
+  for (const mode of MODES) {
+    await page.locator(`[data-mode="${mode}"]`).click();
+    await expect(page.locator('.mode-card')).toHaveCount(0);
+    expect(await layoutFaults(page), mode).toEqual([]);
+    await page.locator('#modes-back').click();
+  }
+  await expect(page.locator('#modes-title')).toHaveText('Modes');
 });
 
 test('a lost board converts into a Rescue puzzle that can be played', async ({ page }) => {
@@ -554,11 +564,13 @@ test('game keys stay out of dialogs and text fields', async ({ page }) => {
   await expect(page.locator('#btn-place')).toBeDisabled();
 
   await playMove(page);
-  await openModes(page);
+  await openMode(page, 'zen');
   await page.locator('#mode-seed').fill('pie');
   await page.locator('#mode-seed').press('Backspace');
   await page.locator('#mode-seed').press('z');
   await expect(page.locator('#mode-seed')).toHaveValue('piz');
+  await page.locator('#modes-back').click();
+  await page.locator('[data-mode="rescue"]').click();
   await page.locator('#rescue-code').press('h');
   await expect(page.locator('#coach')).toBeHidden();
   expect((await state(page)).moveNumber).toBe(1);
@@ -586,7 +598,7 @@ test('hints still work when the solver file cannot load', async ({ page }) => {
 });
 
 test('modes: a reload reopens the Endless stage with its score', async ({ page }) => {
-  await openModes(page);
+  await openMode(page, 'endless');
   await expect(page.locator('#resume-endless')).toHaveCount(0);
   await page.locator('#mode-seed').fill('pie');
   await page.locator('#start-endless').click();
@@ -612,7 +624,7 @@ test('modes: a reload reopens the Endless stage with its score', async ({ page }
   await expect(page.locator('#v-score')).toHaveText(/Score [4-9]\d\d/);
   expect((await state(page)).moveNumber).toBe(1);
   await openLevel(page, 1);
-  await openModes(page);
+  await openMode(page, 'endless');
   await page.locator('#resume-endless').click();
   await expect(page.locator('#level-title')).toContainText('Stage 2');
   expect((await state(page)).moveNumber).toBe(1);
@@ -821,24 +833,32 @@ test('home continues with the next level, or with the game on the board', async 
   await expect(page.locator('#home')).toBeHidden();
 });
 
-test('a win shows the new recipe, the opened area and, later, a new best', async ({ page }) => {
-  const levels = Object.fromEntries(
-    Array.from({ length: 9 }, (_, i) => [
-      `L0${i + 1}`,
-      { completed: true, bestMoves: 20, bestScore: 100, bestStreak: 1 },
-    ]),
+/** Saved progress with the first levels won, each with one hat, and results of other modes. */
+async function saveProgress(page: Page, wins: number, results: object = {}) {
+  await page.evaluate(
+    ([count, modeResults]) => {
+      const levels = Object.fromEntries(
+        Array.from({ length: count }, (_, i) => [
+          `L${String(i + 1).padStart(2, '0')}`,
+          { completed: true, bestMoves: 20, bestScore: 100, bestStreak: 1 },
+        ]),
+      );
+      const progress = { schemaVersion: 3, levels, modes: { results: modeResults } };
+      localStorage.setItem('sliceandserve.progress', JSON.stringify(progress));
+    },
+    [wins, results] as const,
   );
-  await page.evaluate((saved) => {
-    const key = 'sliceandserve.progress';
-    const old = JSON.parse(localStorage.getItem(key) ?? '{}');
-    localStorage.setItem(key, JSON.stringify({ schemaVersion: 3, ...old, levels: saved }));
-  }, levels);
+}
+
+test('a win shows the new recipe, the opened area and, later, a new best', async ({ page }) => {
+  await saveProgress(page, 9);
   await page.reload();
   await openLevel(page, 10);
-  await playCmd(page, ...(await almostWon(page, { moveNumber: 12 })));
+  // The first win alone gives the tenth hat, so a decoration opens too.
+  await playCmd(page, ...(await almostWon(page, { moveNumber: 30 })));
   await expect(page.locator('#result-reward')).toContainText('Cheesecake');
   await expect(page.locator('#result-reward')).toContainText('Display window');
-  await expect(page.locator('#result-area')).toContainText('10/15');
+  await expect(page.locator('#result-choice .pick')).toHaveText(['Flower pot', 'Small tree']);
   await expect(page.locator('#result-values .note')).toHaveCount(0);
 
   await page.locator('#result-actions button', { hasText: 'Menu' }).click();
@@ -847,7 +867,78 @@ test('a win shows the new recipe, the opened area and, later, a new best', async
   await playCmd(page, ...(await almostWon(page, { moveNumber: 8 })));
   await expect(page.locator('#result')).toBeVisible();
   await expect(page.locator('#result-reward')).toBeHidden();
+  await expect(page.locator('#result-choice')).toBeHidden();
   await expect(page.locator('#result-values .note')).toHaveText(['New best']);
+});
+
+test('a chosen decoration stays, and a style can be changed in the bakery', async ({ page }) => {
+  await saveProgress(page, 4);
+  await page.reload();
+  await openLevel(page, 5);
+  await playCmd(page, ...(await almostWon(page, { moveNumber: 30 })));
+  const picks = page.locator('#result-choice .pick');
+  await expect(picks.first()).toHaveAttribute('aria-pressed', 'true');
+  await picks.nth(1).click();
+  await expect(picks.first()).toHaveAttribute('aria-pressed', 'false');
+  await page.goto('/?e2e=1&home=1');
+  const before = await page.locator('#home-bakery').innerHTML();
+  await page.locator('#home-bakery').click();
+  await expect(page.locator('#bakery-title')).toHaveText('Bakery 2/17');
+  const lights = page.locator('.area', { hasText: 'Lanterns' });
+  await expect(lights.locator('.pick').nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await lights.locator('.pick').first().click();
+  await expect(page.locator('.area', { hasText: 'Fairy lights' })).toBeVisible();
+  // What is not open yet says what it takes and cannot be chosen.
+  const next = page.locator('.area', { hasText: 'Flower pot' });
+  await expect(next).toContainText('★ 5/10');
+  await expect(next.locator('.pick').first()).toBeDisabled();
+  await page.locator('#bakery-close').click();
+  expect(await page.locator('#home-bakery').innerHTML()).not.toBe(before);
+});
+
+test('a Daily Bake adds a slice, the sixth gives a recipe, and the result can be shared', async ({
+  page,
+}) => {
+  const day = { completed: true, bestMoves: 20, bestScore: 100, bestStreak: 1 };
+  const days = ['01', '05', '09', '14', '21'].map((d) => [`D-2026-11-${d}`, day]);
+  await saveProgress(page, 1, Object.fromEntries(days));
+  await page.goto('/?e2e=1&home=1&today=2026-11-24');
+  await expect(page.locator('#home-daily-cake')).toHaveAttribute('aria-label', 'Daily cake 5/6');
+  await page.locator('#home-daily').click();
+  await playCmd(page, ...(await almostWon(page, { moveNumber: 9 })));
+  await expect(page.locator('#result-title')).toHaveText('Daily Bake · 24 November');
+  await expect(page.locator('#result-reward .reward')).toHaveText([
+    /Daily cake\s*6\/6/,
+    /New recipe\s*Chestnut cake/,
+  ]);
+  await expect(page.locator('#result-marks .cake')).toHaveCount(1);
+  expect(await layoutFaults(page)).toEqual([]);
+
+  await page.evaluate(() => {
+    const text = (value: string) => {
+      document.body.dataset.shared = value;
+      return Promise.resolve();
+    };
+    Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: text } });
+  });
+  await page.locator('#result-share').click();
+  await expect(page.locator('#result-share')).toHaveText('Copied');
+  const shared = await page.locator('body').getAttribute('data-shared');
+  expect(shared?.split('\n')).toEqual([
+    'Slice & Serve · 24 November',
+    'Moves 10 · Streak 1',
+    '🍰',
+    new URL('/', page.url()).href,
+  ]);
+
+  // The finished cake stays for the day; the next day starts a new one.
+  await page.goto('/?e2e=1&home=1&today=2026-11-24');
+  await expect(page.locator('#home-daily-cake')).toHaveAttribute('aria-label', 'Daily cake 6/6');
+  await page.goto('/?e2e=1&home=1&today=2026-11-25');
+  await expect(page.locator('#home-daily-cake')).toHaveAttribute('aria-label', 'Daily cake 0/6');
+  await page.locator('#menu-recipes').click();
+  await expect(page.locator('.stamp.got', { hasText: 'Chestnut cake' })).toBeVisible();
 });
 
 test('an order counts a cake when the cake arrives', async ({ page }) => {

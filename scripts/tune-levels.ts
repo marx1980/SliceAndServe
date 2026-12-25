@@ -5,10 +5,11 @@ import { fileURLToPath } from 'node:url';
 import { SPECS, type LevelSpec } from './level-specs';
 import { FLAVORS } from '../src/content/flavors';
 import { createInitialState } from '../src/game/generation/expand';
+import { supply } from '../src/game/generation/supply';
 import { solve } from '../src/game/analysis/solver';
 import { AGENTS } from '../src/game/simulation/agents/agents';
 import { runBatch } from '../src/game/simulation/play';
-import type { LevelDefinition, OrderDefinition, TrayMode } from '../src/game/model/types';
+import type { LevelDefinition, TrayMode } from '../src/game/model/types';
 
 // Usage: tsx scripts/tune-levels.ts [--only L07,L08] [--force]
 // Picks seeds and small knob changes so that each level lands on its target win rate, and writes
@@ -28,25 +29,6 @@ const RUNS = 400;
 const CHUNK = 50;
 /** Most steps from the authored order size (or starting plates) in either direction. */
 const MAX_STEPS = 3;
-
-/**
- * Cakes the supply makes per flavour: at least twice the order, in total and for every flavour the
- * order names, so space runs out before plates.
- */
-function supply(orders: readonly OrderDefinition[], flavors: number): number[] {
-  let named = 0;
-  let most = 0;
-  let total = 0;
-  for (const o of orders) {
-    if (o.kind === 'chain') continue;
-    if (o.kind === 'complete-flavor') {
-      named += o.count;
-      most = Math.max(most, o.count);
-    } else total = Math.max(total, o.count);
-  }
-  const perFlavor = Math.ceil((2 * Math.max(total, named)) / flavors);
-  return Array.from({ length: flavors }, () => Math.max(3, 2 * most, perFlavor));
-}
 
 /** Builds a level. `step` makes it harder: longer last order, or more starting plates. */
 function build(spec: LevelSpec, seed: string, step: number): LevelDefinition | null {

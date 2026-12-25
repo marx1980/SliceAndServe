@@ -158,7 +158,7 @@ Display a concise promise:
 - Dialogue is optional, short, skippable per set and globally.
 
 ## Phase 6 implementation notes
-- **Daily Bake**: `src/content/modes.json` holds the pool. The local date selects an entry by a fixed weekday-to-tier schedule, so every device gets the same puzzle without a server. Missed days stay playable for seven days. Every entry has a replayable winning line in both tray models. Scores are moves, best serving streak and lowest peak plate count; there is no ranking.
+- **Daily Bake**: `src/content/daily.json` holds the pool. The local date selects an entry by a fixed weekday-to-tier schedule, so every device gets the same puzzle without a server. Missed days stay playable for seven days. Every entry has a replayable winning line in both tray models. Scores are moves, best serving streak and lowest peak plate count; there is no ranking.
 - **Endless Service**: stage rules are `endlessRules(stage)`. The order asks for fewer cakes than the supply makes. Each generated stage is checked in both tray models before it is shown, and a seed without a winning line is replaced by the next variant. Failing removes nothing: undo and restart are free, best stage and score are kept, and the run resumes after a reload.
 - **Zen Kitchen**: no score display, no hats, no failure analysis. A stuck board is neutral; undo is free as everywhere.
 - **Rescue Kitchen**: boards are fixed layouts. Conversion walks the failed line back to the latest position the solver can win from. Codes start `SSR1:` and are validated (sizes, cells, slices, orders) before use; a solver check reports Solvable, No route or Not decided for the current tray model.

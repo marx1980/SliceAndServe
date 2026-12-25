@@ -103,14 +103,17 @@
               </svg>
             </button>
           </div>
-          <div class="home-art"><img src="icon.svg" alt="" /></div>
-          <div id="home-area" class="progress"></div>
+          <div class="home-art">
+            <button id="home-bakery" class="scene" type="button"></button>
+            <div id="home-area" class="progress"></div>
+          </div>
           <button id="home-continue" class="btn primary" type="button">
             <small id="home-continue-label"></small>
             <span id="home-continue-name"></span>
           </button>
           <button id="home-daily" class="btn" type="button">
-            <span>
+            <span id="home-daily-cake" role="img"></span>
+            <span id="home-daily-name">
               <strong id="home-daily-title"></strong>
               <small id="home-daily-date"></small>
             </span>
@@ -190,7 +193,10 @@
         <div class="panel">
           <h2 id="modes-title"></h2>
           <div id="modes-body" class="scroll"></div>
-          <button id="modes-close" class="btn" type="button"></button>
+          <div class="button-row">
+            <button id="modes-back" class="btn" type="button"></button>
+            <button id="modes-close" class="btn" type="button"></button>
+          </div>
         </div>
       </section>
 
@@ -205,6 +211,7 @@
       <section id="bakery" class="overlay" hidden role="dialog" aria-modal="true">
         <div class="panel">
           <h2 id="bakery-title"></h2>
+          <div id="bakery-scene" class="scene"></div>
           <div id="bakery-body" class="scroll"></div>
           <button id="bakery-close" class="btn" type="button"></button>
         </div>
@@ -234,8 +241,10 @@
         <div class="panel">
           <h2 id="result-title"></h2>
           <div id="result-hats" class="hats-big" hidden></div>
+          <div id="result-marks" role="img" hidden></div>
           <dl id="result-values" class="rows"></dl>
           <div id="result-reward" hidden></div>
+          <div id="result-choice" hidden></div>
           <div id="result-area" class="progress" hidden></div>
           <dl id="result-analysis" class="rows"></dl>
           <div id="result-actions"></div>

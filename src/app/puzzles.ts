@@ -1,16 +1,26 @@
+import { DAILY } from '../content/daily';
 import modesData from '../content/modes.json';
 import type { LevelDefinition } from '../game/model/types';
-import { dailyLevel, parseDateKey, type DailyEntry } from '../game/modes/daily';
+import { dailyLevel, dateKey, parseDateKey } from '../game/modes/daily';
 import { endlessLevel, passFromId, zenFromId } from '../game/modes/generate';
 import { decodeRescue } from '../game/modes/rescue';
 import type { ModeProgress } from '../save/storage';
 
 interface ModesContent {
-  daily: DailyEntry[];
   recipes: LevelDefinition[];
   rescue: LevelDefinition[];
 }
 export const MODES = modesData as unknown as ModesContent;
+
+/** Today's date, or the one a test asks for. */
+export function todayKey(): string {
+  const q = typeof location === 'undefined' ? null : new URLSearchParams(location.search);
+  const forced = q?.get('today');
+  return forced && /^\d{4}-\d{2}-\d{2}$/.test(forced) ? forced : dateKey(new Date());
+}
+
+/** The Daily Bake of a date such as 2026-12-25. */
+export const dailyPuzzle = (key: string): LevelDefinition | null => dailyLevel(DAILY, key);
 
 /** Rescue boards shipped with the game plus the ones this player imported or converted. */
 export function allRescues(modes: ModeProgress): LevelDefinition[] {
@@ -29,7 +39,7 @@ export function activePuzzle(modes: ModeProgress): LevelDefinition | null {
     switch (mode) {
       case 'daily': {
         const key = levelId.replace(/^D-/, '');
-        return parseDateKey(key) ? dailyLevel(MODES.daily, key) : null;
+        return parseDateKey(key) ? dailyPuzzle(key) : null;
       }
       case 'endless':
         return modes.endless.run

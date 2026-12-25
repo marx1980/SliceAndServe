@@ -202,6 +202,13 @@ const en: Table = {
   bestScore: 'Best score',
   dailyBakes: 'Daily Bakes',
   bestStage: 'Endless stage',
+  topStage: 'Best stage',
+  dailyCake: 'Daily cake',
+  dailyCakes: 'Daily cakes',
+  decoration: 'Decoration',
+  share: 'Share',
+  copied: 'Copied',
+  back: 'Back',
 };
 
 const hr: Table = {
@@ -404,6 +411,13 @@ const hr: Table = {
   bestScore: 'Najviše bodova',
   dailyBakes: 'Dnevna pečenja',
   bestStage: 'Beskrajna razina',
+  topStage: 'Najbolja razina',
+  dailyCake: 'Dnevna torta',
+  dailyCakes: 'Dnevne torte',
+  decoration: 'Ukras',
+  share: 'Podijeli',
+  copied: 'Kopirano',
+  back: 'Natrag',
 };
 
 const TABLES: Record<Language, Table> = { en, hr };
